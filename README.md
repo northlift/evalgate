@@ -21,7 +21,13 @@ trusts a verdict reported by the execution worker.
 > precise trust model and limitations. Independent audits of v0.1.1 through
 > v0.1.7 returned PARTIAL; v0.1.8 closes remaining Kind provider and cleanup
 > Helm-override selection gaps while retaining strict evidence, recovery,
-> environment and post-publication checks.
+> environment and post-publication checks. An internal read-only conformance
+> check of immutable v0.1.8 found no remaining release-blocking defects. The
+> publicly verifiable evidence is the hosted tag CI run
+> [50622156309](https://github.com/northlift/evalgate/actions/runs/50622156309)
+> and the published `release-verification.json` and
+> `post-publication-verification.json` release assets; this is not a
+> third-party security certification.
 
 ## How it works
 
@@ -348,7 +354,7 @@ then publishes the GitHub Release.
 - [Security and threat model](docs/security.md)
 - [Operations, diagnostics and recovery](docs/operations.md)
 - [Acceptance verification T01-T20 and release gates G01-G12](docs/verification.md)
-- [v0.1.8 release notes](docs/release-notes-v0.1.8.md), [v0.1.3 release notes](docs/release-notes-v0.1.3.md), [v0.1.2 release notes](docs/release-notes-v0.1.2.md), [v0.1.1 release notes](docs/release-notes-v0.1.1.md) and [v0.1.0 release notes](docs/release-notes-v0.1.0.md)
+- [v0.1.8 release notes](docs/release-notes-v0.1.8.md), [v0.1.7 release notes](docs/release-notes-v0.1.7.md), [v0.1.6 release notes](docs/release-notes-v0.1.6.md), [v0.1.5 release notes](docs/release-notes-v0.1.5.md), [v0.1.4 release notes](docs/release-notes-v0.1.4.md), [v0.1.3 release notes](docs/release-notes-v0.1.3.md), [v0.1.2 release notes](docs/release-notes-v0.1.2.md), [v0.1.1 release notes](docs/release-notes-v0.1.1.md) and [v0.1.0 release notes](docs/release-notes-v0.1.0.md)
 - [EvalGate audit and repair case study](docs/case-study-evalgate.md)
 - [Factual public narrative](docs/public-narrative.md)
 - [Contributing](CONTRIBUTING.md) and [Security policy](SECURITY.md)

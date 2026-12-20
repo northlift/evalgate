@@ -40,7 +40,13 @@ override sanitization. v0.1.8 rejects non-Docker providers and explicitly
 selects the Docker provider in both README blocks and shared lib.sh, repeats
 Helm override clearing in standalone cleanup, and adds extracted-README
 negative tests for conflicting provider and Helm overrides. All acceptance
-criteria remain unchanged without changing fixtures or thresholds.
+criteria remain unchanged without changing fixtures or thresholds. An internal
+read-only conformance check of immutable v0.1.8 found no remaining
+release-blocking defects. The publicly verifiable evidence is hosted tag CI run
+[50622156309](https://github.com/northlift/evalgate/actions/runs/50622156309)
+and the published `release-verification.json` and
+`post-publication-verification.json` release assets; this is not a third-party
+security certification.
 
 The scope is deliberately narrow: EvalGate evaluates trusted synthetic
 fixtures, is not a hostile-code sandbox, does not provide cryptographic signing

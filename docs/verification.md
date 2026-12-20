@@ -43,8 +43,14 @@ shared setup and both README lifecycle blocks reject non-Docker
 standalone cleanup repeats Helm API/credential/context/namespace override
 clearing before Helm; extracted-README tests prove conflicting provider and
 Helm overrides cannot reach Kind or Helm calls. Prior scanner/history/evidence/
-docs/private-draft repairs remain in place. The tag workflow and attached
-receipts—not this file—are the authoritative evidence.
+docs/private-draft repairs remain in place. An internal read-only
+conformance check of immutable v0.1.8 found no remaining release-blocking
+defects. Publicly verifiable evidence is hosted tag CI run
+[50622156309](https://github.com/northlift/evalgate/actions/runs/50622156309)
+and the published `release-verification.json` and
+`post-publication-verification.json` release assets; this is not a third-party
+security certification. The tag workflow and attached receipts—not this
+file—remain the authoritative evidence.
 
 ## T01-T20 matrix
 

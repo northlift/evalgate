@@ -175,9 +175,14 @@ reinstall, is recorded in the `release-verification.json` release asset and in
 ### Restoration between controlled development revisions
 
 For v0.1.8 there is no previously published production version to be
-compatible with (the defective v0.1.0 package was withdrawn; v0.1.1 and
-v0.1.2 were superseded after independent PARTIAL audits). The supported
-first-release restoration procedure is:
+compatible with. Earlier v0.1.0–v0.1.7 releases were withdrawn or superseded
+after conformance audits returned PARTIAL findings; v0.1.8 closes those
+findings. An internal read-only conformance check of immutable v0.1.8 found no
+remaining release-blocking defects. Publicly verifiable evidence is hosted tag
+CI run [50622156309](https://github.com/northlift/evalgate/actions/runs/50622156309)
+and the published `release-verification.json` and
+`post-publication-verification.json` release assets; this is not a third-party
+security certification. The supported first-release restoration procedure is:
 
 1. Complete or cancel active evaluations and export any retained decision you
    need to keep.

@@ -1,5 +1,13 @@
 # EvalGate v0.1.8
 
+> **Audit status:** An internal read-only conformance check of immutable v0.1.8
+> found no remaining release-blocking defects. Publicly verifiable evidence is
+> the hosted tag CI run
+> [50622156309](https://github.com/northlift/evalgate/actions/runs/50622156309)
+> and the published `release-verification.json` and
+> `post-publication-verification.json` release assets. This is not a
+> third-party security certification.
+
 v0.1.8 is the bounded environment-selection repair release following the
 independent Astra Medium Oracle audit of v0.1.7. All T01–T20 functional
 requirements and ten release gates passed; two ambient-selector gaps remained
