@@ -32,7 +32,31 @@ def _write_archive(path: Path, nested: bool) -> str:
     }
     blobs = {config_digest: config_raw, manifest_digest: manifest_raw}
     if nested:
-        index = {"schemaVersion": 2, "mediaType": "application/vnd.oci.image.index.v1+json", "manifests": [top]}
+        attestation_config = {"architecture": "unknown", "os": "unknown"}
+        attestation_config_digest, attestation_config_raw = _blob(attestation_config)
+        attestation_manifest = {
+            "schemaVersion": 2,
+            "config": {"digest": attestation_config_digest, "size": len(attestation_config_raw)},
+            "layers": [],
+        }
+        attestation_manifest_digest, attestation_manifest_raw = _blob(attestation_manifest)
+        blobs[attestation_config_digest] = attestation_config_raw
+        blobs[attestation_manifest_digest] = attestation_manifest_raw
+        attestation = {
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "digest": attestation_manifest_digest,
+            "size": len(attestation_manifest_raw),
+            "platform": {"architecture": "unknown", "os": "unknown"},
+            "annotations": {
+                "vnd.docker.reference.type": "attestation-manifest",
+                "vnd.docker.reference.digest": manifest_digest,
+            },
+        }
+        index = {
+            "schemaVersion": 2,
+            "mediaType": "application/vnd.oci.image.index.v1+json",
+            "manifests": [top, attestation],
+        }
         index_raw = json.dumps(index).encode()
         index_digest = "sha256:" + hashlib.sha256(index_raw).hexdigest()
         blobs[index_digest] = index_raw

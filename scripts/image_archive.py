@@ -42,6 +42,12 @@ def inspect_saved_image(archive_path: Path | str, image_id: str) -> dict[str, An
 
         def walk(descriptor: dict[str, Any], nested_indexes: list[str]) -> None:
             digest = descriptor.get("digest", "")
+            annotations = descriptor.get("annotations") or {}
+            platform = descriptor.get("platform") or {}
+            if annotations.get("vnd.docker.reference.type") == "attestation-manifest":
+                return
+            if platform.get("os") == "unknown" or platform.get("architecture") == "unknown":
+                return
             obj = _blob(archive, descriptor)
             if "manifests" in obj and "config" not in obj:
                 next_indexes = nested_indexes + [digest]
