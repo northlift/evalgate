@@ -109,6 +109,8 @@ image = next(i for i in manifest["images"] if i["reference"].startswith(sys.argv
 for key in ("imageId", "manifestDigest", "indexDigest"):
     if image.get(key):
         print(image[key])
+for digest in image.get("ociIndexDigests", []):
+    print(digest)
 PY
 }
 normalize_digest() {

@@ -29,10 +29,11 @@ type Manifest struct {
 // recorded from its saved archive. Runtimes may report either the config
 // image ID, the OCI manifest digest or the archive index digest.
 type Image struct {
-	Reference      string `json:"reference"`
-	ImageID        string `json:"imageId"`
-	ManifestDigest string `json:"manifestDigest,omitempty"`
-	IndexDigest    string `json:"indexDigest,omitempty"`
+	Reference       string   `json:"reference"`
+	ImageID         string   `json:"imageId"`
+	ManifestDigest  string   `json:"manifestDigest,omitempty"`
+	IndexDigest     string   `json:"indexDigest,omitempty"`
+	OCIIndexDigests []string `json:"ociIndexDigests,omitempty"`
 }
 
 // Target is the independently supplied execution identity for a release.
@@ -92,22 +93,30 @@ func (m Manifest) WorkerTarget() (Target, error) {
 		return Target{}, fmt.Errorf("release manifest worker imageId %q is not an immutable sha256 digest", worker.ImageID)
 	}
 	ids := []string{worker.ImageID}
-	for name, id := range map[string]string{"manifestDigest": worker.ManifestDigest, "indexDigest": worker.IndexDigest} {
+	add := func(name, id string) error {
 		if id == "" {
-			continue
+			return nil
 		}
 		if !imageIDPattern.MatchString(id) {
-			return Target{}, fmt.Errorf("release manifest worker %s %q is not an immutable sha256 digest", name, id)
+			return fmt.Errorf("release manifest worker %s %q is not an immutable sha256 digest", name, id)
 		}
-		duplicate := false
 		for _, existing := range ids {
 			if existing == id {
-				duplicate = true
-				break
+				return nil
 			}
 		}
-		if !duplicate {
-			ids = append(ids, id)
+		ids = append(ids, id)
+		return nil
+	}
+	if err := add("manifestDigest", worker.ManifestDigest); err != nil {
+		return Target{}, err
+	}
+	if err := add("indexDigest", worker.IndexDigest); err != nil {
+		return Target{}, err
+	}
+	for i, id := range worker.OCIIndexDigests {
+		if err := add(fmt.Sprintf("ociIndexDigests[%d]", i), id); err != nil {
+			return Target{}, err
 		}
 	}
 	return Target{Version: m.Version, WorkerImage: worker.Reference, WorkerID: worker.ImageID, WorkerIDs: ids}, nil

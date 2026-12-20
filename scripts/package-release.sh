@@ -68,13 +68,14 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, os.path.join(os.environ["ROOT"], "scripts"))
 release_dir = Path(sys.argv[1])
 version = sys.argv[2]
 revision = sys.argv[3]
 
 
 def image_info(name: str) -> dict:
-    import tarfile
+    from image_archive import inspect_saved_image
 
     image = f"{name}:{version}"
     image_id = subprocess.check_output(
@@ -82,23 +83,10 @@ def image_info(name: str) -> dict:
     ).strip()
     archive_name = f"{name}-{version}.tar"
     archive_path = release_dir / archive_name
-    with tarfile.open(archive_path, "r:*") as archive:
-        index_raw = archive.extractfile("index.json").read()
-        index = json.loads(index_raw)
-        descriptors = index.get("manifests", [])
-        if len(descriptors) != 1:
-            raise SystemExit(f"{archive_name}: expected one OCI manifest descriptor")
-        manifest_digest = descriptors[0]["digest"]
-        manifest_blob = "blobs/sha256/" + manifest_digest.split(":", 1)[1]
-        manifest = json.loads(archive.extractfile(manifest_blob).read())
-        if manifest["config"]["digest"] != image_id:
-            raise SystemExit(f"{archive_name}: OCI manifest config does not match Docker image ID")
-    index_digest = "sha256:" + hashlib.sha256(index_raw).hexdigest()
+    archive_info = inspect_saved_image(archive_path, image_id)
     return {
         "reference": image,
-        "imageId": image_id,
-        "manifestDigest": manifest_digest,
-        "indexDigest": index_digest,
+        **archive_info,
         "archive": archive_name,
         "archiveSha256": digest(archive_name),
     }

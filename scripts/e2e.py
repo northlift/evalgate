@@ -1460,25 +1460,17 @@ def initialize_environment() -> None:
     server = json.loads(kubectl(["version", "-o", "json"], namespaced=False).stdout)["serverVersion"]["gitVersion"]
     assert server == EXPECTED_K8S, f"expected kind Kubernetes {EXPECTED_K8S}, got {server}"
 
-    def image_ids(reference: str) -> dict[str, str]:
+    def image_ids(reference: str) -> dict[str, Any]:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from image_archive import inspect_saved_image
+
         image_id = run(["docker", "image", "inspect", "--format", "{{.Id}}", reference]).stdout.strip()
         assert image_id.startswith("sha256:")
         archive = ARTIFACTS / (reference.replace(":", "-").replace("/", "-") + ".tar")
         run(["docker", "image", "save", reference, "-o", str(archive)])
-        with tarfile.open(archive, "r:*") as tf:
-            index_raw = tf.extractfile("index.json").read()
-            descriptors = json.loads(index_raw).get("manifests", [])
-            assert len(descriptors) == 1
-            manifest_digest = descriptors[0]["digest"]
-            manifest = json.loads(tf.extractfile("blobs/sha256/" + manifest_digest.split(":", 1)[1]).read())
-            assert manifest["config"]["digest"] == image_id
+        info = inspect_saved_image(archive, image_id)
         archive.unlink()
-        return {
-            "reference": reference,
-            "imageId": image_id,
-            "manifestDigest": manifest_digest,
-            "indexDigest": "sha256:" + hashlib.sha256(index_raw).hexdigest(),
-        }
+        return {"reference": reference, **info}
 
     LOCAL_MANIFEST = ARTIFACTS / "local-release-manifest.json"
     LOCAL_MANIFEST.write_text(json.dumps({

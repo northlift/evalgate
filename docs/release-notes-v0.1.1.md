@@ -14,7 +14,9 @@ the deterministic demo are unchanged.
   policy, generation/UID/attempt, deterministic execution identity, Job
   identity, timestamps, complete result summary, evaluator/environment
   versions and normalized observed image digest against archive-derived
-  config, OCI manifest and index identities in the released target.
+  config, OCI manifest, archive-index and nested-OCI-index identities in the
+  released target; classic Docker and containerd image archive layouts are
+  both supported.
 - **Fail-closed recovery and retry durability:** a previously recorded
   `Running` or `Verifying` Job that disappears finalizes
   `Inconclusive`/`MissingEvidence` instead of re-running the same attempt;

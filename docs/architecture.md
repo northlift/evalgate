@@ -57,8 +57,9 @@ spec:
 `fixtureVersion` (`"1"`) and the fixture `id`. It binds the requested fixture
 configuration; executable identity is separately bound by the observed worker
 image reference and a normalized immutable digest. The release manifest
-declares the image's config ID, OCI manifest digest and saved-archive index
-digest, all derived from the distributed image archive; the controller strips
+declares the image's config ID, OCI manifest digest, saved-archive index
+digest and any nested OCI index digest, all derived from the distributed image
+archive (both classic Docker and containerd OCI save layouts are resolved); the controller strips
 runtime repository prefixes from CRI image IDs and stores the trailing SHA-256
 digest, and the gate matches it against those manifest identities. The suite is an embedded JSON
 document (`internal/suite/tool-use-regression.json`) with name
