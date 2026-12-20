@@ -3,8 +3,8 @@
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
-mkdir -p "$(dirname "$KUBECONFIG")"
-if kind get clusters | grep -qx "$CLUSTER_NAME"; then
+cluster_listing="$(kind get clusters)"
+if grep -qx "$CLUSTER_NAME" <<<"$cluster_listing"; then
   # Never adopt a pre-existing cluster: it must already carry our marker and
   # match the live disposable cluster identity.
   require_owned_cluster

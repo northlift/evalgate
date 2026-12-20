@@ -2,8 +2,8 @@ apiVersion: v2
 name: evalgate
 description: Kubernetes-native AI agent behavioral evaluation and release verification controller
 type: application
-version: 0.1.5
-appVersion: "0.1.5"
+version: 0.1.6
+appVersion: "0.1.6"
 kubeVersion: ">=1.30.0-0"
 home: https://github.com/northlift/evalgate
 sources:

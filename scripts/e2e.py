@@ -36,7 +36,7 @@ GATE_BIN = Path(os.environ.get("GATE_BIN", str(ROOT / "dist" / "bin" / "gate")))
 CLUSTER_NAME = os.environ.get("CLUSTER_NAME", "evalgate-e2e")
 DEFAULT_POLICY_FILE = ROOT / "examples" / "policies" / "default-policy.json"
 EXPECTED_K8S = "v1.37.0"
-EXPECTED_CONTROLLER_VERSION = "0.1.5"
+EXPECTED_CONTROLLER_VERSION = "0.1.6"
 TEST_RETENTION = 15
 TERMINAL_PHASES = {"Accepted", "Rejected", "Inconclusive", "Cancelled"}
 

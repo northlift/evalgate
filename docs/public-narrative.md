@@ -27,11 +27,17 @@ the final v0.1.3 publication. Independent Astra Medium Oracle audits of v0.1.3 a
 v0.1.4 returned PARTIAL with bounded qualification findings. v0.1.4 made
 optimized-Python execution fail closed with negative tests, made public cleanup
 prove recorded cluster identity, removed the stale local receipt, and retained
-all prior engineering and release repairs. v0.1.5 makes cluster-enumeration
-failures during cleanup terminate without deleting ownership records (covered
-by negative tests) and makes the initial README download/checksum block fail
-closed before setting executable permissions, without changing fixtures or
-thresholds.
+all prior engineering and release repairs. v0.1.5 made cleanup discovery
+failures terminate without deleting ownership records and made the initial
+README download/checksum block fail closed. A subsequent Astra Medium audit of
+v0.1.5 confirmed all T01–T20 and ten release gates PASS and found two remaining
+operational safeguard gaps: cluster-creation prechecks still treated discovery
+errors as absence, and kubeconfig canonical comparison could follow an
+allowlisted path's symlink outside the project. v0.1.6 captures cluster
+enumeration with fail-closed assignments in both automation and README, anchors
+allowed kubeconfig paths to an independently resolved physical project root so
+symlinked files/directories cannot escape, adds negative tests for both, and
+retains all acceptance criteria without changing fixtures or thresholds.
 
 The scope is deliberately narrow: EvalGate evaluates trusted synthetic
 fixtures, is not a hostile-code sandbox, does not provide cryptographic signing

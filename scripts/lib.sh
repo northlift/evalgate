@@ -3,7 +3,7 @@
 # Never silently consumes ambient KUBECONFIG or Docker daemon state.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
 if [[ -f "$ROOT/.local/env.sh" ]]; then
   # shellcheck disable=SC1091
@@ -43,11 +43,19 @@ fail() {
 
 [[ "$CLUSTER_NAME" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] || fail "invalid disposable Kind cluster name: $CLUSTER_NAME"
 
-# Positive canonical kubeconfig path scoping (symlinks cannot escape). Context
-# and ownership are verified against the live API before every mutation.
-real_kubeconfig="$(realpath -m -- "$KUBECONFIG")"
-real_default_kubeconfig="$(realpath -m -- "$DEFAULT_KUBECONFIG")"
-real_kind_kubeconfig_dir="$(realpath -m -- "$KIND_KUBECONFIG_DIR")"
+# Positive canonical kubeconfig path scoping. Allowed paths are anchored to the
+# independently resolved physical project root; anchored project components are
+# checked, and the supplied kubeconfig's canonical target must remain inside
+# them so symlinks cannot escape (e.g. a symlinked default file or directory).
+real_root="$(realpath -e -- "$ROOT")" || fail "unable to resolve project root: $ROOT"
+real_kubeconfig="$(realpath -m -- "$KUBECONFIG")" || fail "unable to resolve kubeconfig path: $KUBECONFIG"
+anchored_local="$real_root/.local"
+anchored_default_kubeconfig="$anchored_local/kubeconfig-evalgate"
+anchored_kind_kubeconfig_dir="$anchored_local/kind-kubeconfigs"
+real_default_kubeconfig="$(realpath -m -- "$anchored_default_kubeconfig")" || fail "unable to resolve default kubeconfig anchor"
+real_kind_kubeconfig_dir="$(realpath -m -- "$anchored_kind_kubeconfig_dir")" || fail "unable to resolve kind kubeconfig directory anchor"
+[[ "$real_default_kubeconfig" == "$anchored_default_kubeconfig" ]] || fail "refusing symlinked default kubeconfig path outside project .local: $DEFAULT_KUBECONFIG"
+[[ "$real_kind_kubeconfig_dir" == "$anchored_kind_kubeconfig_dir" ]] || fail "refusing symlinked kind kubeconfig directory outside project .local: $KIND_KUBECONFIG_DIR"
 if [[ "$real_kubeconfig" != "$real_default_kubeconfig" && "$(dirname "$real_kubeconfig")" != "$real_kind_kubeconfig_dir" ]]; then
   fail "refusing to use a kubeconfig outside the dedicated canonical project paths: $KUBECONFIG"
 fi

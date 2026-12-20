@@ -10,7 +10,7 @@ and a `LimitRange` on an existing disposable or test cluster.
 | Owner | Resources |
 |---|---|
 | Terraform/OpenTofu reference | Namespace `evalgate-system`, `evalgate-quota`, `evalgate-limits` |
-| Helm chart `charts/evalgate` in `evalgate-0.1.5.tgz` | CRD, controller Deployment/RBAC/Service, worker ServiceAccount, NetworkPolicy |
+| Helm chart `charts/evalgate` in `evalgate-0.1.6.tgz` | CRD, controller Deployment/RBAC/Service, worker ServiceAccount, NetworkPolicy |
 
 The two layers never manage the same object. The chart does not create the
 namespace, so install the chart with the existing namespace name (do not pass
@@ -41,7 +41,7 @@ Then install the chart from a verified release bundle:
 
 ```sh
 helm package ../../charts/evalgate
-helm install evalgate ./evalgate-0.1.5.tgz \
+helm install evalgate ./evalgate-0.1.6.tgz \
   --namespace evalgate-system --wait
 ```
 

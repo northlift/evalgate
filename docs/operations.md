@@ -20,11 +20,11 @@ Summary:
 ```sh
 sha256sum -c SHA256SUMS
 export KUBECONFIG="$PWD/evalgate-demo.kubeconfig"
-kind load image-archive evalgate-manager-0.1.5.tar --name evalgate-demo
-kind load image-archive evalgate-worker-0.1.5.tar --name evalgate-demo
+kind load image-archive evalgate-manager-0.1.6.tar --name evalgate-demo
+kind load image-archive evalgate-worker-0.1.6.tar --name evalgate-demo
 kubectl --kubeconfig "$KUBECONFIG" create namespace evalgate-system
 kubectl --kubeconfig "$KUBECONFIG" label namespace evalgate-system pod-security.kubernetes.io/enforce=restricted --overwrite
-helm --kubeconfig "$KUBECONFIG" install evalgate evalgate-0.1.5.tgz --namespace evalgate-system --wait
+helm --kubeconfig "$KUBECONFIG" install evalgate evalgate-0.1.6.tgz --namespace evalgate-system --wait
 ```
 
 On a non-Kind cluster, publish the two images to a registry and override
@@ -37,7 +37,7 @@ directly with `kind load image-archive` as shown above so containerd retains
 the archive manifest/index identity recorded in `release-manifest.json`; do
 not re-save them through `docker save` + `kind load docker-image`, which can
 create a daemon-specific wrapper index digest. Defaults are `evalgate-manager` and
-`evalgate-worker` with tag equal to `.Chart.AppVersion` (`0.1.5`). The controller
+`evalgate-worker` with tag equal to `.Chart.AppVersion` (`0.1.6`). The controller
 receives `worker.image.pullPolicy` through `--worker-image-pull-policy` and
 applies it to every execution Job; valid values are `Always`, `IfNotPresent`
 (default) and `Never`.
@@ -49,7 +49,7 @@ applies it to every execution Job; valid values are `Always`, `IfNotPresent`
 | `manager.replicas` | `1` | Controller replicas; the chart uses `Recreate`. Keep 1 with leader election disabled |
 | `manager.maxConcurrentEvaluations` | `1` | Maximum active execution Jobs in the namespace |
 | `manager.jobRetentionSeconds` | `300` | Job `ttlSecondsAfterFinished`; set lower for demos (`15` in E2E) |
-| `manager.evaluatorVersion` | `0.1.5` | Recorded in evidence |
+| `manager.evaluatorVersion` | `0.1.6` | Recorded in evidence |
 | `worker.image.pullPolicy` | `IfNotPresent` | Pull policy applied to execution Job worker containers |
 | `worker.networkPolicy.enabled` | `true` | Render deny-all NetworkPolicy for execution pods |
 | `serviceMonitor.enabled` | `false` | Optional Prometheus Operator ServiceMonitor |
@@ -174,7 +174,7 @@ reinstall, is recorded in the `release-verification.json` release asset and in
 
 ### Restoration between controlled development revisions
 
-For v0.1.5 there is no previously published production version to be
+For v0.1.6 there is no previously published production version to be
 compatible with (the defective v0.1.0 package was withdrawn; v0.1.1 and
 v0.1.2 were superseded after independent PARTIAL audits). The supported
 first-release restoration procedure is:
@@ -192,7 +192,7 @@ first-release restoration procedure is:
    controller and worker path.
 
 The E2E suite executes this between controlled development chart revisions
-`0.1.5-dev.1`, defective `0.1.5-dev.2` (controller disabled), and restored `0.1.5-dev.3`, including fresh post-restoration re-exports of retained evidence and a recovered pending evaluation
+`0.1.6-dev.1`, defective `0.1.6-dev.2` (controller disabled), and restored `0.1.6-dev.3`, including fresh post-restoration re-exports of retained evidence and a recovered pending evaluation
 acceptance. It does not claim rollback compatibility with a previously
 published production release or automatic CRD schema rollback.
 

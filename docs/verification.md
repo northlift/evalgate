@@ -1,4 +1,4 @@
-# Verification and release gates (v0.1.5)
+# Verification and release gates (v0.1.6)
 
 Every capability claimed for EvalGate is tied to an executable check. Exact
 revision, run IDs and measurements live in GitHub Actions and release assets;
@@ -29,18 +29,20 @@ proof.
    before attaching `post-publication-verification.json` and
    `post-publication-verification-exports.tgz`.
 
-Independent audits of v0.1.0, v0.1.1, v0.1.2, v0.1.3 and v0.1.4 returned
-PARTIAL. v0.1.4 rejected optimized Python (`-O`/`PYTHONOPTIMIZE`) before
-verification with negative tests, recorded and rechecked disposable cluster
-context/UID/node identity before public cleanup, and removed stale local
-receipts. v0.1.5 closes the remaining cleanup and quick-start findings:
-`kind-down.sh` captures cluster enumeration first and fails without removing
-ownership evidence when discovery errors (with negative tests for preserved and
-stale confirmed-absence cases); the README's initial download/checksum block
-enables strict shell error handling before directory creation, and verifies
-checksums before executable permissions. Prior scanner/history/evidence/docs/
-private-draft repairs remain in place. The tag workflow and attached
-receipts—not this file—are the authoritative status evidence.
+Independent audits of v0.1.0 through v0.1.5 returned PARTIAL. v0.1.4 rejected
+optimized Python (`-O`/`PYTHONOPTIMIZE`) with negative tests, recorded and
+rechecked disposable cluster context/UID/node identity before public cleanup,
+and removed stale local receipts. v0.1.5 made cleanup discovery errors fail
+closed without deleting ownership records and made the README initial
+download/checksum block strict and fail closed. v0.1.6 closes the remaining
+v0.1.5 findings: `kind-up.sh` and README cluster creation/cleanup capture
+`kind get clusters` in fail-closed assignments so discovery errors cannot be
+read as absence; kubeconfig confinement anchors allowed paths to the resolved
+physical project root and rejects symlinked default files, kind directories or
+target paths escaping `.local`, with negative tests proving rejection before
+mutations. Prior scanner/history/evidence/docs/private-draft repairs remain in
+place. The tag workflow and attached receipts—not this file—are the
+authoritative status evidence.
 
 ## T01-T20 matrix
 
@@ -77,7 +79,7 @@ The timeout termination elapsed time is recorded as
 
 ## Release gates G01-G12
 
-| Gate | Required reproducible evidence in v0.1.5 |
+| Gate | Required reproducible evidence in v0.1.6 |
 |---|---|
 | G01 | Tag workflow builds/packages exact tested images, verifies release bundle on fresh Kind, publishes, then post-publication job downloads public assets and re-verifies them; README quick start uses `set -euo pipefail`, explicit kubeconfig, recorded cluster context/UID/node ownership before cleanup, non-inverted cluster-name precheck, bounded polling loops with terminal-failure handling; release archives are imported directly with `kind load image-archive` to preserve manifest/index identities |
 | G02 | Synthetic fixtures only; no GPU, paid endpoint, credentials or cloud account; full T01-T20 |
