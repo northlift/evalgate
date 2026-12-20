@@ -203,14 +203,18 @@ Repository scripts fail closed unless the execution environment is explicit:
   (unix://$ROOT/.local/docker/docker.sock). A missing value, ambient daemon or different endpoint
   is rejected. Hosted CI may set `EVALGATE_ALLOW_EXTERNAL_DOCKER=1` only for its
   ephemeral GitHub-hosted runner daemon.
-- `KUBECONFIG` must resolve to a project-owned file under `.local/`
-  (`kubeconfig-evalgate-*`). The selected context must be
+- `KUBECONFIG` must resolve to the project kubeconfig
+  (`$ROOT/.local/kubeconfig-evalgate`) or a file directly under
+  `$ROOT/.local/kind-kubeconfigs/`. The selected context must be
   `kind-<cluster>`, the selected cluster's `kube-system` namespace UID and
   `<cluster>-control-plane` node must match the project ownership marker, and
   `scripts/kind-down.sh` refuses deletion without that proof.
 - `scripts/env-exec.sh` builds this sanitized environment for direct tool
   invocations; `scripts/kind-up.sh`, `scripts/e2e.sh`, release verification and
-  Make image/e2e targets use the same checks.
+  Make image/e2e targets use the same checks. The guard clears ambient
+  `DOCKER_CONTEXT` and Helm API/credential/kubeconfig selectors so they cannot
+  redirect a validated invocation. Hosted CI opt-in requires a GitHub Actions
+  context and the exact hosted socket `unix:///var/run/docker.sock`.
 - The public README quick start is for an external operator's fresh disposable
   cluster and uses an explicit new kubeconfig path; it is separate from the
   repository's host safety wrapper.

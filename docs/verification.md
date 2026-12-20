@@ -82,7 +82,7 @@ The timeout termination elapsed time is recorded as
 | G09 | README, SECURITY/security, operations, architecture and release notes document trust model, synthetic fixtures, NetworkPolicy/CNI caveat, disposable safeguards and limitations |
 | G10 | Hosted E2E summary records five repeated trials per fixture, false rejections, install/cold/warm/deadline/cancellation/timing/resource fields and hardware/tool metadata with labels stating methodology limits |
 | G11 | T18 clean install, T19 uninstall/CRD retention/materially changed dev revision defect+restoration/fresh retained re-export verification, release-verification install/uninstall/reinstall, fresh post-publication release install |
-| G12 | Working-tree plus full reachable Git-blob boundary scan (errors propagated, no matched content printed), final distributed artifact scan over files/archive members/image metadata, canonical clean public history, checksum verification and post-publication public asset scan |
+| G12 | Working-tree plus full reachable Git-blob boundary scan (errors propagated, no matched content printed), final distributed artifact scan over text/config files, archive metadata/members and compiled binary host-path/credential patterns (opaque compressed layer blobs and embedded upstream documentation IP examples are documented exclusions), canonical clean public history, checksum verification and post-publication public asset scan |
 
 `post-publication-verification.json` attached by the tag workflow is the
 authoritative receipt for installation from public assets. Local runs and

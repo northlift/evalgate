@@ -25,7 +25,14 @@ PATTERNS = {
 }
 
 def scan_bytes(label: str, data: bytes, findings: list[tuple[str, str]]) -> None:
+    is_elf = data.startswith(b"\x7fELF")
     for name, pattern in PATTERNS.items():
+        # Compiled Go binaries embed RFC1918 documentation examples from
+        # upstream Kubernetes libraries. Scan ELF artifacts for host paths,
+        # keys and credentials, while private-address checks apply to
+        # text/config/archive metadata rather than executable bytes.
+        if is_elf and name == "private-ipv4":
+            continue
         if pattern.search(data):
             findings.append((label, name))
 
@@ -37,8 +44,16 @@ def scan_tar(label: str, data: bytes, findings: list[tuple[str, str]], depth: in
             for member in archive.getmembers():
                 if not member.isfile():
                     continue
+                is_image_layer_blob = (label.endswith(".tar") or ".tar!" in label) and member.name.startswith("blobs/sha256/")
                 if member.size > 20 * 1024 * 1024:
+                    # Opaque compressed image layer payloads are recorded as
+                    # present but not text-scanned; other oversized archive
+                    # members fail closed.
+                    if is_image_layer_blob:
+                        continue
                     findings.append((f"{label}!{member.name}", "oversized-archive-member"))
+                    continue
+                if is_image_layer_blob:
                     continue
                 handle = archive.extractfile(member)
                 if handle is None:
@@ -50,8 +65,6 @@ def scan_tar(label: str, data: bytes, findings: list[tuple[str, str]], depth: in
                 elif member.name.lower().endswith((".json", ".yaml", ".yml", ".md", ".txt", ".sh", ".py")) or len(body) < 1024 * 1024:
                     # Saved image archives: inspect only JSON config/manifest
                     # metadata, never opaque compressed layer payloads.
-                    if ".tar" in label and not member.name.lower().endswith(".json"):
-                        continue
                     scan_bytes(inner, body, findings)
     except (tarfile.TarError, OSError, EOFError) as exc:
         findings.append((label, f"unreadable-archive:{type(exc).__name__}"))

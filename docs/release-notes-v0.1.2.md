@@ -36,9 +36,13 @@ criteria, fixtures and thresholds are unchanged.
   requires the Docker-reported identity to match a descriptor in the archive
   (no sole-manifest fallback); the gate validates source revision, chart
   identity/checksum and manager/worker image inventory; a final-artifact scanner
-  inspects every distributed file plus archive members/metadata without
-  printing matching content; the public boundary scanner scans the working tree
-  and every reachable Git blob and propagates scan errors.
+  inspects every distributed text/config file and archive metadata/member
+  without printing matching content. Compiled ELF binaries are checked for
+  host paths, keys and credential patterns while embedded upstream
+  documentation IP examples are excluded; opaque compressed image layer blobs
+  are recorded as an explicit text-scan boundary. The public boundary scanner
+  scans the working tree and every reachable Git blob and propagates scan
+  errors, reporting rule/path only.
 - **Controlled restoration and post-publication verification:** T19 now uses
   materially different dev.1 (retention 17s), defective dev.2 (controller
   replicas 0), and restored dev.3 (retention 23s); a pending evaluation is

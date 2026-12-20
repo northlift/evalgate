@@ -270,15 +270,23 @@ jobs:
           RELEASE_DIR="$PWD/dist/public-release" \
             VERIFICATION_OUT="$PWD/dist/post-publication/post-publication-verification.json" \
             ./scripts/verify-release.sh
-      - name: Attach post-publication verification receipt
+      - name: Attach post-publication verification receipt and refreshed checksums
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           python3 scripts/scan-release-artifacts.py "$PWD/dist/post-publication"
+          cp dist/post-publication/post-publication-verification.json dist/public-release/
+          (
+            cd dist/public-release
+            rm -f SHA256SUMS
+            LC_ALL=C sha256sum $(LC_ALL=C ls -1 | LC_ALL=C sort) > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
           gh release upload "$GITHUB_REF_NAME" \
-            dist/post-publication/post-publication-verification.json --clobber
+            dist/public-release/post-publication-verification.json \
+            dist/public-release/SHA256SUMS --clobber
       - name: Upload post-publication verification
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
