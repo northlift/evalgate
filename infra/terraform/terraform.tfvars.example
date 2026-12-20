@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars and point at your dedicated, non-production cluster.
+# Never commit a real kubeconfig or credentials.
+kubeconfig_path    = "/path/to/project/kubeconfig"
+kubeconfig_context = "kind-evalgate-e2e"
+
+namespace                 = "evalgate-system"
+quota_max_jobs            = 8
+quota_max_pods            = 10
+quota_requests_cpu        = "2"
+quota_requests_memory     = "1Gi"
+quota_limits_cpu          = "4"
+quota_limits_memory       = "2Gi"

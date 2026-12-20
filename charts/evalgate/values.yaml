@@ -1,0 +1,57 @@
+# EvalGate Helm values. The chart installs namespaced resources in the Helm
+# release namespace and cluster-scoped AgentEvaluation CRD in crds/.
+nameOverride: ""
+fullnameOverride: ""
+
+manager:
+  image:
+    repository: evalgate-manager
+    tag: "" # defaults to .Chart.AppVersion
+    pullPolicy: IfNotPresent
+  replicas: 1
+  maxConcurrentEvaluations: 1
+  jobRetentionSeconds: 300
+  evaluatorVersion: "0.1.1"
+  metricsPort: 8080
+  healthPort: 8081
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+worker:
+  image:
+    repository: evalgate-worker
+    tag: "" # defaults to .Chart.AppVersion
+    pullPolicy: IfNotPresent
+  # Dedicated service account with token automount disabled and no RBAC bindings.
+  serviceAccountName: evalgate-worker
+  # Restrict worker Pods with a deny-all NetworkPolicy (useful on CNIs that enforce it).
+  networkPolicy:
+    enabled: true
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+rbac:
+  create: true
+
+service:
+  type: ClusterIP
+  port: 8080
+
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  scrapeTimeout: 10s
+  labels: {}
+  relabelings: []

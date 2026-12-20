@@ -1,0 +1,13 @@
+.git
+.local
+.github
+docs
+infra
+charts
+config
+test
+scripts
+**/__pycache__
+**/.pytest_cache
+**/*.pyc
+*.md

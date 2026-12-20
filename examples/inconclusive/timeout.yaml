@@ -1,0 +1,13 @@
+apiVersion: evalgate.northlift.dev/v1alpha1
+kind: AgentEvaluation
+metadata:
+  name: demo-timeout
+spec:
+  candidate:
+    id: timeout
+    configurationDigest: sha256:5d8fdbe23602ae95bf4682a4808625bc96e46c97f1e9b6343f709a310775f4a8
+  suite:
+    name: tool-use-regression
+    digest: sha256:14449c0c62d12fcd1bf896604f357811e63027df1fa2bc80042fd930f6de0e27
+  policy:
+    maximumDurationSeconds: 3

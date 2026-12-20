@@ -1,0 +1,231 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  unit:
+    name: static and unit checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.16'
+          cache: pip
+      - name: Install pinned Helm and OpenTofu
+        run: ./scripts/ci-install-tools.sh helm tofu
+      - name: Install pinned controller-gen and pytest
+        run: |
+          set -euo pipefail
+          GOBIN="$(go env GOPATH)/bin"
+          echo "$GOBIN" >> "$GITHUB_PATH"
+          go install sigs.k8s.io/controller-tools/cmd/controller-gen@v0.23.0
+          python -m pip install --disable-pip-version-check pytest==9.2.0
+      - name: Run static, unit, Helm and Terraform checks
+        run: make ci
+      - name: Run Go race tests
+        run: go test -race ./...
+
+  e2e:
+    env:
+      # GitHub-hosted runners provide an ephemeral dedicated Docker daemon.
+      DOCKER_HOST: unix:///var/run/docker.sock
+      EVALGATE_ALLOW_EXTERNAL_DOCKER: "1"
+    name: disposable Kind acceptance suite
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.16'
+      - name: Install pinned Helm, Kind and kubectl
+        run: ./scripts/ci-install-tools.sh helm kind kubectl
+      - name: Verify container runtime prerequisites
+        run: |
+          set -euo pipefail
+          docker version
+          kind version
+          kubectl version --client
+          helm version --short
+      - name: Run T01-T20 end-to-end suite on fresh Kind
+        run: ./scripts/e2e.sh
+      - name: Archive exact acceptance-tested images
+        run: |
+          set -euo pipefail
+          mkdir -p dist/e2e-images
+          docker save evalgate-manager:local -o dist/e2e-images/evalgate-manager-local.tar
+          docker save evalgate-worker:local -o dist/e2e-images/evalgate-worker-local.tar
+      - name: Upload acceptance-tested images
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-images
+          path: dist/e2e-images/*.tar
+          retention-days: 7
+      - name: Upload E2E summary
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-summary
+          path: |
+            .local/e2e-artifacts/e2e-summary.json
+            .local/e2e-artifacts/accepted-known-good.json
+            .local/e2e-artifacts/rejected-behavioral-regression.json
+            .local/e2e-artifacts/inconclusive-missing-evidence.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Remove disposable Kind cluster
+        if: always()
+        run: ./scripts/kind-down.sh || true
+
+  release-artifacts:
+    env:
+      # GitHub-hosted runners provide an ephemeral dedicated Docker daemon.
+      DOCKER_HOST: unix:///var/run/docker.sock
+      EVALGATE_ALLOW_EXTERNAL_DOCKER: "1"
+    name: package release artifacts
+    needs: [unit, e2e]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install pinned Helm
+        run: ./scripts/ci-install-tools.sh helm
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-summary
+          path: dist/e2e-evidence
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-images
+          path: dist/e2e-images
+      - name: Build release binaries and package acceptance-tested images
+        run: |
+          set -euo pipefail
+          docker load -i dist/e2e-images/evalgate-manager-local.tar
+          docker load -i dist/e2e-images/evalgate-worker-local.tar
+          make build
+          docker image inspect evalgate-manager:local evalgate-worker:local >/dev/null
+          VERSION="${GITHUB_REF_NAME#v}" ./scripts/package-release.sh
+      - name: Upload release bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-bundle
+          path: dist/release
+          retention-days: 7
+
+  release-verify:
+    env:
+      # GitHub-hosted runners provide an ephemeral dedicated Docker daemon.
+      DOCKER_HOST: unix:///var/run/docker.sock
+      EVALGATE_ALLOW_EXTERNAL_DOCKER: "1"
+    name: verify release bundle on fresh Kind
+    needs: release-artifacts
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned Helm, Kind and kubectl
+        run: ./scripts/ci-install-tools.sh helm kind kubectl
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-bundle
+          path: dist/release
+      - name: Verify checksums and install released artifacts on fresh Kind
+        run: |
+          set -euo pipefail
+          RELEASE_DIR="$PWD/dist/release" \
+            VERIFICATION_OUT="$PWD/dist/release-verification/release-verification.json" \
+            ./scripts/verify-release.sh
+      - name: Upload release verification receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-verification
+          path: dist/release-verification
+          retention-days: 7
+      - name: Remove disposable Kind cluster
+        if: always()
+        run: ./scripts/kind-down.sh || true
+
+  release-publish:
+    name: publish public release
+    needs: release-verify
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Verify source boundary hygiene
+        run: ./scripts/check-boundaries.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-bundle
+          path: dist/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-verification
+          path: dist/release-verification
+      - name: Assemble checksummed publication directory
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p dist/publish
+          cp dist/release/* dist/publish/
+          cp dist/release-verification/release-verification.json dist/publish/
+          cp dist/release-verification/release-verification-exports.tgz dist/publish/
+          rm -f dist/publish/SHA256SUMS
+          (
+            cd dist/publish
+            LC_ALL=C sha256sum $(LC_ALL=C ls -1 | LC_ALL=C sort) > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+          test -f "docs/release-notes-v${VERSION}.md"
+      - name: Publish GitHub release with verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "release $GITHUB_REF_NAME already exists; refusing to overwrite" >&2
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/publish/* \
+            --title "EvalGate $GITHUB_REF_NAME" \
+            --notes-file "docs/release-notes-v${VERSION}.md" \
+            --verify-tag

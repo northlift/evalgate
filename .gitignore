@@ -1,0 +1,17 @@
+# Local toolchain, disposable Kind cluster, rootless Docker and E2E artifacts
+.local/
+dist/
+# Terraform/OpenTofu working state
+**/.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+# Editors/OS
+.DS_Store
+.idea/
+.vscode/

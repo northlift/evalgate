@@ -1,0 +1,16 @@
+# syntax=docker/dockerfile:1
+# Distroless-style minimal runtime image built from a statically linked Go binary.
+FROM scratch
+
+ARG VERSION=0.1.1
+
+LABEL org.opencontainers.image.title="EvalGate Manager" \
+      org.opencontainers.image.description="Kubernetes controller for AI agent evaluation and release verification" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.licenses="Apache-2.0"
+
+COPY dist/bin/manager /manager
+
+USER 65532:65532
+
+ENTRYPOINT ["/manager"]

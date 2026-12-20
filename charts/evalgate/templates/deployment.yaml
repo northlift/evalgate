@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "evalgate.fullname" . }}-controller
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "evalgate.labels" . | nindent 4 }}
+    app.kubernetes.io/component: controller
+spec:
+  replicas: {{ .Values.manager.replicas }}
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "evalgate.controllerSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "evalgate.labels" . | nindent 8 }}
+        {{- include "evalgate.controllerSelectorLabels" . | nindent 8 }}
+      {{- with .Values.manager.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "evalgate.controllerServiceAccountName" . }}
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: manager
+          image: {{ include "evalgate.managerImage" . }}
+          imagePullPolicy: {{ .Values.manager.image.pullPolicy }}
+          args:
+            - --worker-image={{ include "evalgate.workerImage" . }}
+            - --worker-image-pull-policy={{ .Values.worker.image.pullPolicy }}
+            - --worker-service-account={{ .Values.worker.serviceAccountName }}
+            - --watch-namespace={{ .Release.Namespace }}
+            - --max-concurrent-evaluations={{ .Values.manager.maxConcurrentEvaluations }}
+            - --job-retention-seconds={{ .Values.manager.jobRetentionSeconds }}
+            - --evaluator-version={{ .Values.manager.evaluatorVersion }}
+            - --metrics-bind-address=:{{ .Values.manager.metricsPort }}
+            - --health-probe-bind-address=:{{ .Values.manager.healthPort }}
+          ports:
+            - name: metrics
+              containerPort: {{ .Values.manager.metricsPort }}
+              protocol: TCP
+            - name: health
+              containerPort: {{ .Values.manager.healthPort }}
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            {{- toYaml .Values.manager.resources | nindent 12 }}
+      {{- with .Values.manager.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.manager.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.manager.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

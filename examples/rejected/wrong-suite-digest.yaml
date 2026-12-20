@@ -1,0 +1,11 @@
+apiVersion: evalgate.northlift.dev/v1alpha1
+kind: AgentEvaluation
+metadata:
+  name: demo-invalid-suite-digest
+spec:
+  candidate:
+    id: known-good
+    configurationDigest: sha256:e899310752a48f6ac4c46cda52fa56606e89d72923ee7b4e14b0c81a52219fd8
+  suite:
+    name: tool-use-regression
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

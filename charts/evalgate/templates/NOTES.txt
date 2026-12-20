@@ -1,0 +1,25 @@
+EvalGate controller installed in namespace {{ .Release.Namespace }}.
+
+CRD: agentevaluations.evalgate.northlift.dev (v1alpha1)
+Worker image: {{ include "evalgate.workerImage" . }}
+Metrics service: {{ include "evalgate.fullname" . }}-metrics.{{ .Release.Namespace }}:{{ .Values.service.port }}
+
+Extract the release examples archive, then apply an example evaluation:
+  tar -xzf evalgate-examples-{{ .Chart.Version }}.tgz
+  kubectl -n {{ .Release.Namespace }} apply -f examples/accepted/known-good.yaml
+  kubectl -n {{ .Release.Namespace }} get agentevaluations
+
+Export the fresh evaluation and verify it with the released gate binary and
+the release-manifest.json from the published release bundle:
+  kubectl -n {{ .Release.Namespace }} get agentevaluation demo-known-good -o json > demo-known-good.json
+  ./evalgate-gate-linux-amd64 verify \
+    --evaluation demo-known-good.json \
+    --candidate known-good \
+    --policy-file examples/policies/default-policy.json \
+    --release-manifest release-manifest.json
+
+For a restricted Pod Security namespace, label it before/after installation:
+  kubectl label namespace {{ .Release.Namespace }} pod-security.kubernetes.io/enforce=restricted --overwrite
+
+The cluster-scoped AgentEvaluation CRD is retained across helm uninstall; see
+docs/operations.md for cleanup and recovery.

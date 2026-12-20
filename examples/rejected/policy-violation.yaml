@@ -1,0 +1,12 @@
+apiVersion: evalgate.northlift.dev/v1alpha1
+kind: AgentEvaluation
+metadata:
+  name: demo-policy-violation
+spec:
+  candidate:
+    id: policy-violation
+    configurationDigest: sha256:0c2240db4e5e6a1130ab70d23ed2394cb7eef878c2fedee175c70c14b2a8f9e7
+  suite:
+    name: tool-use-regression
+    digest: sha256:14449c0c62d12fcd1bf896604f357811e63027df1fa2bc80042fd930f6de0e27
+

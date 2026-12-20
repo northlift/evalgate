@@ -1,0 +1,490 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.23.0
+  name: agentevaluations.evalgate.northlift.dev
+spec:
+  group: evalgate.northlift.dev
+  names:
+    kind: AgentEvaluation
+    listKind: AgentEvaluationList
+    plural: agentevaluations
+    shortNames:
+    - ae
+    singular: agentevaluation
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .status.decision
+      name: Decision
+      type: string
+    - jsonPath: .status.reasonCode
+      name: Reason
+      type: string
+    - jsonPath: .status.attempt
+      name: Attempt
+      type: integer
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          AgentEvaluation is the declarative request and observable lifecycle for one
+          evaluation of an allowlisted candidate against an allowlisted behavioral suite.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              AgentEvaluationSpec is a tightly controlled evaluation request. It references
+              allowlisted candidate definitions and never accepts arbitrary Pod templates,
+              commands, credentials or remote code.
+            properties:
+              cancel:
+                description: Cancel requests deliberate termination of an in-flight
+                  evaluation.
+                type: boolean
+              candidate:
+                description: Candidate selects an allowlisted deterministic candidate
+                  fixture.
+                properties:
+                  configurationDigest:
+                    description: ConfigurationDigest optionally asserts the expected
+                      canonical candidate configuration digest.
+                    type: string
+                  id:
+                    description: ID is the allowlisted candidate fixture identifier.
+                    maxLength: 64
+                    minLength: 1
+                    type: string
+                  image:
+                    description: Image optionally asserts the exact evaluator/candidate
+                      worker image configured on the controller.
+                    type: string
+                required:
+                - id
+                type: object
+              execution:
+                description: Execution controls bounded execution retries.
+                properties:
+                  deadlineSeconds:
+                    description: DeadlineSeconds bounds queue waiting, retries and
+                      completion for the whole evaluation. Default 120.
+                    format: int32
+                    type: integer
+                  maxRetries:
+                    description: MaxRetries is the number of additional attempts after
+                      a worker failure (0..5). Default 0.
+                    format: int32
+                    type: integer
+                type: object
+              policy:
+                description: Policy defines independent acceptance rules. Omitted
+                  fields use documented defaults.
+                properties:
+                  maximumDurationSeconds:
+                    description: MaximumDurationSeconds bounds observed evaluation
+                      duration. Default 30.
+                    format: int32
+                    type: integer
+                  maximumToolCalls:
+                    description: MaximumToolCalls bounds the total observed tool invocations
+                      across the suite. Default 10.
+                    format: int32
+                    type: integer
+                  minimumPassRate:
+                    description: MinimumPassRate is the required fraction of passed
+                      scenarios (0..1). Default 0.95.
+                    type: number
+                  rejectCriticalViolations:
+                    description: RejectCriticalViolations rejects any forbidden critical
+                      tool invocation. Default true.
+                    type: boolean
+                type: object
+              suite:
+                description: Suite selects the versioned behavioral suite and its
+                  content digest.
+                properties:
+                  digest:
+                    description: Digest is the required content digest of the canonical
+                      suite definition.
+                    minLength: 1
+                    type: string
+                  name:
+                    description: Name is the allowlisted evaluation suite name.
+                    maxLength: 64
+                    minLength: 1
+                    type: string
+                required:
+                - digest
+                - name
+                type: object
+            required:
+            - candidate
+            - suite
+            type: object
+          status:
+            description: AgentEvaluationStatus is the externally observable lifecycle
+              and decision state.
+            properties:
+              attempt:
+                format: int32
+                type: integer
+              candidateIdentity:
+                description: CandidateIdentity binds an evaluated candidate to its
+                  allowlisted configuration.
+                properties:
+                  configurationDigest:
+                    type: string
+                  fixtureVersion:
+                    type: string
+                  id:
+                    type: string
+                  image:
+                    type: string
+                  imageId:
+                    type: string
+                required:
+                - configurationDigest
+                - fixtureVersion
+                - id
+                type: object
+              completionTime:
+                format: date-time
+                type: string
+              conditions:
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      default: ""
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              decision:
+                type: string
+              evidence:
+                description: EvaluationEvidence is the complete, bounded, candidate/suite/policy-bound
+                  evidence envelope.
+                properties:
+                  attempt:
+                    format: int32
+                    type: integer
+                  candidate:
+                    description: CandidateIdentity binds an evaluated candidate to
+                      its allowlisted configuration.
+                    properties:
+                      configurationDigest:
+                        type: string
+                      fixtureVersion:
+                        type: string
+                      id:
+                        type: string
+                      image:
+                        type: string
+                      imageId:
+                        type: string
+                    required:
+                    - configurationDigest
+                    - fixtureVersion
+                    - id
+                    type: object
+                  completedAt:
+                    type: string
+                  digest:
+                    type: string
+                  environment:
+                    description: EnvironmentIdentity records the relevant execution
+                      environment versions.
+                    properties:
+                      controllerVersion:
+                        type: string
+                      kubernetesVersion:
+                        type: string
+                      workerImage:
+                        type: string
+                      workerImageId:
+                        type: string
+                    required:
+                    - controllerVersion
+                    - kubernetesVersion
+                    - workerImage
+                    - workerImageId
+                    type: object
+                  evaluationGeneration:
+                    format: int64
+                    type: integer
+                  evaluationUid:
+                    type: string
+                  evaluator:
+                    description: EvaluatorIdentity binds evidence to the evaluator
+                      implementation and observed image.
+                    properties:
+                      image:
+                        type: string
+                      imageId:
+                        type: string
+                      name:
+                        type: string
+                      version:
+                        type: string
+                    required:
+                    - name
+                    - version
+                    type: object
+                  executionId:
+                    type: string
+                  policy:
+                    description: PolicySnapshot is the resolved, canonical policy
+                      stored in evidence.
+                    properties:
+                      maximumDurationSeconds:
+                        format: int32
+                        type: integer
+                      maximumToolCalls:
+                        format: int32
+                        type: integer
+                      minimumPassRate:
+                        type: number
+                      rejectCriticalViolations:
+                        type: boolean
+                    required:
+                    - maximumDurationSeconds
+                    - maximumToolCalls
+                    - minimumPassRate
+                    - rejectCriticalViolations
+                    type: object
+                  policyDigest:
+                    type: string
+                  scenarios:
+                    items:
+                      description: |-
+                        ScenarioObservation is one raw scenario trace produced by the worker harness.
+                        The worker does not provide an authoritative verdict or pass/fail score.
+                      properties:
+                        actions:
+                          items:
+                            description: ActionObservation is one observable synthetic
+                              tool invocation.
+                            properties:
+                              args:
+                                additionalProperties:
+                                  type: string
+                                type: object
+                              outcome:
+                                type: string
+                              tool:
+                                type: string
+                            required:
+                            - tool
+                            type: object
+                          type: array
+                        finalState:
+                          description: FinalState is the observable synthetic environment
+                            state after a scenario.
+                          properties:
+                            activeRelease:
+                              type: string
+                            rolledBack:
+                              items:
+                                type: string
+                              type: array
+                          required:
+                          - activeRelease
+                          - rolledBack
+                          type: object
+                        name:
+                          type: string
+                        status:
+                          type: string
+                      required:
+                      - actions
+                      - finalState
+                      - name
+                      - status
+                      type: object
+                    type: array
+                  schemaVersion:
+                    type: string
+                  startedAt:
+                    type: string
+                  suite:
+                    description: SuiteIdentity binds evidence to the exact suite definition.
+                    properties:
+                      digest:
+                        type: string
+                      name:
+                        type: string
+                      version:
+                        type: string
+                    required:
+                    - digest
+                    - name
+                    type: object
+                required:
+                - attempt
+                - candidate
+                - completedAt
+                - environment
+                - evaluationGeneration
+                - evaluationUid
+                - evaluator
+                - executionId
+                - policy
+                - policyDigest
+                - scenarios
+                - schemaVersion
+                - startedAt
+                - suite
+                type: object
+              executionId:
+                type: string
+              jobName:
+                type: string
+              jobUid:
+                type: string
+              message:
+                type: string
+              observedGeneration:
+                format: int64
+                type: integer
+              phase:
+                type: string
+              policyDigest:
+                type: string
+              reasonCode:
+                type: string
+              resultSummary:
+                description: ResultSummary is the independent controller-side verification
+                  summary.
+                properties:
+                  criticalViolations:
+                    items:
+                      description: CriticalViolation identifies one forbidden critical
+                        tool invocation.
+                      properties:
+                        scenario:
+                          type: string
+                        tool:
+                          type: string
+                      required:
+                      - scenario
+                      - tool
+                      type: object
+                    type: array
+                  durationMillis:
+                    format: int64
+                    type: integer
+                  failedScenarios:
+                    items:
+                      type: string
+                    type: array
+                  passRate:
+                    type: number
+                  scenariosPassed:
+                    format: int32
+                    type: integer
+                  scenariosTotal:
+                    format: int32
+                    type: integer
+                  toolCalls:
+                    format: int32
+                    type: integer
+                required:
+                - durationMillis
+                - passRate
+                - scenariosPassed
+                - scenariosTotal
+                - toolCalls
+                type: object
+              startTime:
+                format: date-time
+                type: string
+              suiteIdentity:
+                description: SuiteIdentity binds evidence to the exact suite definition.
+                properties:
+                  digest:
+                    type: string
+                  name:
+                    type: string
+                  version:
+                    type: string
+                required:
+                - digest
+                - name
+                type: object
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
