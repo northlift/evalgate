@@ -3,6 +3,7 @@
 # Used by the tag-triggered GitHub Actions release workflow and locally.
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+export ROOT
 
 : "${VERSION:?set VERSION to the chart version without a leading v, for example 0.1.0}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION must be semver x.y.z" >&2; exit 2; }
