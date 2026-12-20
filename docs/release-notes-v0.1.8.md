@@ -9,7 +9,7 @@
 > third-party security certification.
 
 v0.1.8 is the bounded environment-selection repair release following the
-independent Astra Medium Oracle audit of v0.1.7. All T01–T20 functional
+internal read-only conformance review of v0.1.7. All T01–T20 functional
 requirements and ten release gates passed; two ambient-selector gaps remained
 in the public quickstart and shared automation. Acceptance criteria, fixtures
 and thresholds are unchanged.

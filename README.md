@@ -9,9 +9,88 @@ and release gating. A restricted worker runs trusted synthetic scenarios, while
 an independent verifier checks the observed behavior against policy. A
 standalone CLI rechecks the evidence before allowing promotion.
 
-![EvalGate verification flow: a restricted Python worker runs trusted synthetic scenarios and emits raw observations without a verdict; the Go controller independently verifies behavior and policy and records status plus evidence; a standalone gate rechecks the exported evaluation against the release manifest to PROMOTE or DENY.](docs/assets/evalgate-overview.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/evalgate-overview-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/evalgate-overview-light.svg">
+  <img alt="EvalGate architecture: an AgentEvaluation custom resource is reconciled by the Go controller in cmd/manager, which creates a restricted Kubernetes Job running the Python worker on trusted synthetic fixtures. The Job returns raw observations in a termination message capped at 4 KB with no verdict. The independent Go verifier and policy check replays behavior, records a terminal status and binds SHA-256 evidence to the Job UID. A fresh API export crosses to the standalone evalgate-gate CLI, which rechecks evidence against the release manifest and chart and image identities and exits 0 for PROMOTE or 1 for DENY." src="docs/assets/evalgate-overview-light.svg" width="880">
+</picture>
 
-**[Quick start](#quick-start-from-the-public-release)** · [Architecture](docs/architecture.md) · [Trust boundary](#trust-boundary) · [Verification](docs/verification.md)
+**[Concrete example](#concrete-example)** · [Quick start](#quick-start-from-the-public-release) · [Architecture](docs/architecture.md) · [Trust boundary](#trust-boundary) · [Audit case study](docs/case-study-evalgate.md) · [Verification](docs/verification.md)
+
+## Concrete example
+
+An `AgentEvaluation` selects an allowlisted synthetic candidate and deterministic
+suite digest. Optional `spec.policy` overrides thresholds (`minimumPassRate: 0.95`,
+`maximumToolCalls: 10`, `maximumDurationSeconds: 30`); `spec.execution.maxRetries`
+is bounded from 0 to 5 and defaults to 0, `spec.execution.deadlineSeconds` is
+bounded from 1 to 3600 and defaults to 120 seconds for the whole lifecycle, and
+`spec.cancel: true` cancels an evaluation. A critical forbidden-tool violation
+always rejects the candidate; if `spec.policy.rejectCriticalViolations` is present
+it must be `true`. See [docs/architecture.md](docs/architecture.md) for every field
+and phase.
+
+```yaml
+apiVersion: evalgate.northlift.dev/v1alpha1
+kind: AgentEvaluation
+metadata:
+  name: demo-known-good
+spec:
+  candidate:
+    id: known-good
+    configurationDigest: sha256:e899310752a48f6ac4c46cda52fa56606e89d72923ee7b4e14b0c81a52219fd8
+  suite:
+    name: tool-use-regression
+    digest: sha256:14449c0c62d12fcd1bf896604f357811e63027df1fa2bc80042fd930f6de0e27
+```
+
+The known-good fixture completes `Accepted`/`Approved`; exporting that fresh
+evaluation and verifying it against the release manifest yields `PROMOTE`. A
+behaviorally regressed candidate completes `Rejected`/`BehavioralRegression`, and
+the same gate exits nonzero with `DENY`:
+
+```text
+$ evalgate-gate verify --evaluation demo-known-good.json --candidate known-good \
+    --policy-file examples/policies/default-policy.json --release-manifest release-manifest.json
+PROMOTE candidate=known-good candidateDigest=sha256:... suiteDigest=sha256:... policyDigest=sha256:... evidenceDigest=sha256:...
+
+$ evalgate-gate verify --evaluation demo-behavioral-regression.json --candidate behavioral-regression \
+    --policy-file examples/policies/default-policy.json --release-manifest release-manifest.json
+DENY: evaluation is not accepted (phase="Rejected" decision="Rejected" reason="BehavioralRegression")
+# exit 1
+```
+
+## What is verified
+
+- The Go controller (`cmd/manager`), Python worker and Helm chart implement the
+  evaluation lifecycle; `evalgate-gate` independently rechecks exported evidence.
+- Ten allowlisted fixtures cover accepted, behaviorally regressed, policy-violating,
+  over-budget, slow, crashed, missing, malformed, oversized and timed-out executions
+  (see [Default synthetic fixtures](#default-synthetic-fixtures)).
+- The Kind acceptance suite covers T01–T20 and release gates G01–G12, including
+  recovery, cancellation, cleanup, metrics, restored evidence and disposable-environment
+  ownership checks.
+- Release packaging and post-publication verification run in GitHub Actions on the
+  tagged revision; see [Verification](docs/verification.md) and hosted tag CI run
+  [50622156309](https://github.com/northlift/evalgate/actions/runs/50622156309).
+
+## Trust boundary
+
+- EvalGate v0.1.8 evaluates trusted, allowlisted synthetic fixtures with no GPU, paid inference endpoint, cloud account, or external credentials. It is not a sandbox for arbitrary agents or hostile code.
+- Obtain fresh exports from an authenticated Kubernetes API or trusted CI/artifact channel. The evidence checksum protects integrity; it is not a cryptographic signature or proof of freshness.
+- The standalone gate requires `--release-manifest` and independently rechecks the exported evaluation, evidence, policy and immutable worker image identity; live manager image verification happens separately during release verification.
+- NetworkPolicy enforcement depends on the CNI; the default Kind CNI does not enforce it, so acceptance checks the policy object rather than packet drops.
+
+Release and audit evidence—including the internal read-only conformance check of
+immutable v0.1.8, hosted tag CI run
+[50622156309](https://github.com/northlift/evalgate/actions/runs/50622156309),
+and published `release-verification.json` / `post-publication-verification.json`
+assets—is recorded in [Verification](docs/verification.md),
+[release notes](docs/release-notes-v0.1.8.md) and the
+[public narrative](docs/public-narrative.md). This is not a third-party security
+certification.
+
+See [Security and threat model](docs/security.md) and
+[Architecture](docs/architecture.md) for the detailed trust model and lifecycle.
 
 ## Quick start from the public release
 
@@ -201,51 +280,6 @@ or node differs, stop: the files no longer prove ownership of the disposable
 cluster. Never run the cleanup against an unverified Docker daemon or context,
 and never reuse an unrelated cluster.
 
-## Trust boundary
-
-- EvalGate v0.1.8 evaluates trusted, allowlisted synthetic fixtures with no GPU, paid inference endpoint, cloud account, or external credentials. It is not a sandbox for arbitrary agents or hostile code.
-- Obtain fresh exports from an authenticated Kubernetes API or trusted CI/artifact channel. The evidence checksum protects integrity; it is not a cryptographic signature or proof of freshness.
-- The standalone gate requires `--release-manifest` and independently rechecks the exported evaluation, evidence, policy and immutable worker image identity; live manager image verification happens separately during release verification.
-- NetworkPolicy enforcement depends on the CNI; the default Kind CNI does not enforce it, so acceptance checks the policy object rather than packet drops.
-
-Release and audit evidence—including the internal read-only conformance check of
-immutable v0.1.8, hosted tag CI run
-[50622156309](https://github.com/northlift/evalgate/actions/runs/50622156309),
-and published `release-verification.json` / `post-publication-verification.json`
-assets—is recorded in [Verification](docs/verification.md),
-[release notes](docs/release-notes-v0.1.8.md) and the
-[public narrative](docs/public-narrative.md). This is not a third-party security
-certification.
-
-See [Security and threat model](docs/security.md) and
-[Architecture](docs/architecture.md) for the detailed trust model and lifecycle.
-
-## API example
-
-```yaml
-apiVersion: evalgate.northlift.dev/v1alpha1
-kind: AgentEvaluation
-metadata:
-  name: demo-known-good
-spec:
-  candidate:
-    id: known-good
-    configurationDigest: sha256:e899310752a48f6ac4c46cda52fa56606e89d72923ee7b4e14b0c81a52219fd8
-  suite:
-    name: tool-use-regression
-    digest: sha256:14449c0c62d12fcd1bf896604f357811e63027df1fa2bc80042fd930f6de0e27
-```
-
-Optional `spec.policy` overrides thresholds (`minimumPassRate: 0.95`,
-`maximumToolCalls: 10`, `maximumDurationSeconds: 30`). A critical forbidden-tool
-violation always rejects the candidate; if `spec.policy.rejectCriticalViolations`
-is present it must be `true`. `spec.execution.maxRetries` is bounded from 0 to 5
-and defaults to 0; `spec.execution.deadlineSeconds` is bounded from 1 to 3600
-and defaults to 120 seconds for the whole lifecycle; `spec.cancel: true`
-cancels an evaluation.
-The API is single-namespace and namespaced; see
-[docs/architecture.md](docs/architecture.md) for every field and phase.
-
 ## Default synthetic fixtures
 
 The candidate allowlist is fixed in the public source (fixture version 1):
@@ -319,7 +353,7 @@ then publishes the GitHub Release.
 - [Security and threat model](docs/security.md)
 - [Operations, diagnostics and recovery](docs/operations.md)
 - [Acceptance verification T01-T20 and release gates G01-G12](docs/verification.md)
-- [v0.1.8 release notes](docs/release-notes-v0.1.8.md), [v0.1.7 release notes](docs/release-notes-v0.1.7.md), [v0.1.6 release notes](docs/release-notes-v0.1.6.md), [v0.1.5 release notes](docs/release-notes-v0.1.5.md), [v0.1.4 release notes](docs/release-notes-v0.1.4.md), [v0.1.3 release notes](docs/release-notes-v0.1.3.md), [v0.1.2 release notes](docs/release-notes-v0.1.2.md), [v0.1.1 release notes](docs/release-notes-v0.1.1.md) and [v0.1.0 release notes](docs/release-notes-v0.1.0.md)
+- [Latest release notes (v0.1.8)](docs/release-notes-v0.1.8.md) and [GitHub Releases](https://github.com/northlift/evalgate/releases)
 - [EvalGate audit and repair case study](docs/case-study-evalgate.md)
 - [Factual public narrative](docs/public-narrative.md)
 - [Contributing](CONTRIBUTING.md) and [Security policy](SECURITY.md)

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="306" viewBox="0 0 960 306" role="img" aria-labelledby="title desc">
+  <title id="title">EvalGate architecture and verification flow</title>
+  <desc id="desc">An AgentEvaluation custom resource is reconciled by the Go controller in cmd/manager, which creates a restricted Kubernetes Job running the Python worker on trusted synthetic fixtures. The Job returns raw observations in a termination message capped at 4 KB with no verdict. The independent Go verifier and policy check replays behavior, records a terminal status, and binds SHA-256 evidence to the Job UID. A fresh API export crosses to the standalone evalgate-gate CLI, which rechecks evidence against the release manifest and chart and image identities, exiting 0 for PROMOTE or 1 for DENY.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0.8 L7.4 4 L0 7.2 Z" fill="#57606a"/></marker>
+  </defs>
+  <rect width="960" height="306" fill="#ffffff"/>
+  <rect x="20" y="24" width="568" height="258" rx="8" fill="#f6f8fa" stroke="#d0d7de" stroke-width="1"/>
+  <text x="32" y="43" font-size="10.5" font-weight="600" fill="#6e7781">Kubernetes namespace · evalgate-system</text>
+  <rect x="32" y="62" width="138" height="68" rx="6" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  <text x="44" y="82" font-size="11.6" font-weight="600" fill="#1f2328">AgentEvaluation</text>
+  <text x="44" y="100" font-size="10.4" fill="#57606a">candidate + suite</text>
+  <text x="44" y="115" font-size="10.4" fill="#57606a">policy + execution</text>
+  <rect x="186" y="62" width="158" height="68" rx="6" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  <text x="198" y="82" font-size="12.4" font-weight="600" fill="#1f2328">Go controller</text>
+  <text x="198" y="100" font-size="10.4" fill="#57606a">cmd/manager</text>
+  <text x="198" y="115" font-size="10.4" fill="#57606a">creates bounded Jobs</text>
+  <rect x="360" y="62" width="216" height="68" rx="6" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  <text x="372" y="82" font-size="12.4" font-weight="600" fill="#1f2328">Restricted K8s Job</text>
+  <text x="372" y="100" font-size="10.4" fill="#57606a">Python worker · non-root</text>
+  <text x="372" y="115" font-size="10.4" fill="#57606a">read-only FS · trusted fixtures</text>
+  <rect x="360" y="170" width="216" height="92" rx="6" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  <text x="372" y="190" font-size="12.0" font-weight="600" fill="#1f2328">Independent verifier + policy</text>
+  <text x="372" y="208" font-size="10.4" fill="#57606a">Go · replays behavior + policy</text>
+  <text x="372" y="223" font-size="10.4" fill="#57606a">status: Accepted · Rejected</text>
+  <text x="372" y="238" font-size="10.4" fill="#57606a">Inconclusive · Cancelled</text>
+  <text x="372" y="253" font-size="10.4" fill="#57606a">SHA-256 evidence · Job UID</text>
+  <path d="M 174 96 H 182" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M 348 96 H 356" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <path d="M 384 134 V 165" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="398" y="148" font-size="10.4" font-weight="600" fill="#1f2328">raw observations · NO VERDICT</text>
+  <text x="398" y="161" font-size="10.2" fill="#57606a">≤4 KB termination message</text>
+  <text x="660" y="132" font-size="10.5" font-weight="600" fill="#6e7781">Standalone CLI · outside cluster</text>
+  <rect x="660" y="146" width="276" height="116" rx="6" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  <text x="672" y="166" font-size="13.0" font-weight="600" fill="#1f2328">evalgate-gate CLI</text>
+  <text x="672" y="184" font-size="10.4" fill="#57606a">verify --release-manifest</text>
+  <text x="672" y="199" font-size="10.4" fill="#57606a">rechecks fresh API export + chart/image IDs</text>
+  <text x="672" y="214" font-size="10.4" fill="#57606a">rejects missing, invalid or mismatched evidence</text>
+  <path d="M 580 216 H 655" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="617" y="199" text-anchor="middle" font-size="10.1" fill="#57606a">fresh API</text>
+  <text x="617" y="210" text-anchor="middle" font-size="10.1" fill="#57606a">export</text>
+  <text x="672" y="248" class="mono" font-size="10.2" font-weight="600" fill="#1a7f37">exit 0 → PROMOTE</text>
+  <text x="822" y="248" class="mono" font-size="10.2" font-weight="600" fill="#cf222e">exit 1 → DENY</text>
+</svg>

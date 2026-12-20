@@ -1,8 +1,8 @@
 # EvalGate v0.1.3
 
-> **Audit status:** an independent Astra Medium Oracle audit of v0.1.3 returned PARTIAL with bounded findings (Python assertion-disablement under optimization, public cleanup ownership check, stale local receipt). v0.1.3 is superseded by v0.1.4; its published assets remain historical and were not modified.
+> **Audit status:** an internal read-only conformance review of v0.1.3 returned PARTIAL with bounded findings (Python assertion-disablement under optimization, public cleanup ownership check, stale local receipt). v0.1.3 is superseded by v0.1.4; its published assets remain historical and were not modified.
 
-v0.1.3 is the repair release following the independent Neon High Oracle re-audit
+v0.1.3 is the repair release following the internal read-only conformance review
 of v0.1.2, which returned **PARTIAL** with no P0/P1 functional blockers and four
 concrete P2 findings. Acceptance criteria, fixtures, thresholds and the v0.1.2
 functional repairs remain unchanged.

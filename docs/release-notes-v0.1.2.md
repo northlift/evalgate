@@ -1,9 +1,9 @@
 # EvalGate v0.1.2
 
-> **Audit status:** the independent v0.1.2 re-audit returned PARTIAL with no P0/P1 functional blockers and four P2 findings (scanner coverage, verification-failure status persistence, documentation references, and private case-study boundary). v0.1.2 is superseded by v0.1.3. The existing `v0.1.2` release assets are historical and were not regenerated.
+> **Audit status:** an internal read-only conformance review of v0.1.2 returned PARTIAL with no P0/P1 functional blockers and four P2 findings (scanner coverage, verification-failure status persistence, documentation references, and private case-study boundary). v0.1.2 is superseded by v0.1.3. The existing `v0.1.2` release assets are historical and were not regenerated.
 
-v0.1.2 is the repair release following the independent Astra High Oracle
-re-audit of v0.1.1, which returned **PARTIAL** and identified residual
+v0.1.2 is the repair release following the internal read-only conformance review
+of v0.1.1, which returned **PARTIAL** and identified residual
 evidence-integrity, recovery, disposable-environment, release-manifest,
 hygiene, documentation and post-publication verification gaps. Acceptance
 criteria, fixtures and thresholds are unchanged.

@@ -10,20 +10,20 @@ evidence; a standalone gate re-validates exported evidence against the
 canonical suite, policy and immutable release manifest before allowing
 promotion.
 
-The public record includes both releases and independent conformance audits.
+The public record includes both releases and internal read-only conformance reviews.
 v0.1.0 was withdrawn after a PARTIAL audit. v0.1.1 materially repaired the
-first findings, but a fresh re-audit also returned PARTIAL, identifying residual
+first findings, but a fresh conformance review also returned PARTIAL, identifying residual
 gaps in strict evidence validation, recovery durability, disposable-environment
 safeguards, final-artifact hygiene, release-manifest binding, controlled
 restoration testing, documentation consistency and post-publication
 verification. v0.1.2 addressed those findings and added verification of
-downloaded public release assets from a fresh cluster. A subsequent independent
-audit of v0.1.2 returned PARTIAL with no P0/P1 functional blockers but found
+downloaded public release assets from a fresh cluster. A subsequent internal read-only
+conformance review of v0.1.2 returned PARTIAL with no P0/P1 functional blockers but found
 residual P2 issues in scanner coverage, verification-failure status persistence,
 documentation references and the boundary of the separate case-study draft.
 v0.1.3 closed those findings without changing fixtures or thresholds; a
 follow-up review caught a README asset-list omission that was corrected before
-the final v0.1.3 publication. Independent Astra Medium Oracle audits of v0.1.3 through v0.1.7 returned
+the final v0.1.3 publication. Internal read-only conformance reviews of v0.1.3 through v0.1.7 returned
 PARTIAL with bounded qualification findings. v0.1.4 made optimized-Python
 execution fail closed, made public cleanup prove recorded cluster identity, and
 removed stale local receipts. v0.1.5 made cleanup discovery failures terminate
@@ -32,7 +32,7 @@ made cluster creation/cleanup discovery fail closed and anchored kubeconfig
 paths to the physical project root so symlinks cannot escape, with negative
 tests. v0.1.7 required and validated explicit DOCKER_HOST before the first Kind
 call, cleared DOCKER_CONTEXT, recorded Docker host with cluster identity and
-required the same endpoint in cleanup. The subsequent Astra Medium audit of
+required the same endpoint in cleanup. The subsequent internal read-only conformance review of
 v0.1.7 confirmed T01–T20 and ten gates PASS and found two remaining ambient
 runtime selectors: KIND_EXPERIMENTAL_PROVIDER could choose a non-Docker Kind
 provider, and standalone README cleanup did not repeat Helm API/credential

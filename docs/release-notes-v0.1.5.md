@@ -1,10 +1,10 @@
 # EvalGate v0.1.5
 
-> **Audit status:** an independent Astra Medium Oracle audit of v0.1.5 returned PARTIAL (T01–T20 and ten gates PASS) with remaining cluster-creation discovery, kubeconfig symlink-confinement and ledger freshness findings. v0.1.5 is superseded by v0.1.6; its published assets were not modified.
+> **Audit status:** an internal read-only conformance review of v0.1.5 returned PARTIAL (T01–T20 and ten gates PASS) with remaining cluster-creation discovery, kubeconfig symlink-confinement and ledger freshness findings. v0.1.5 is superseded by v0.1.6; its published assets were not modified.
 
-v0.1.5 is the bounded operational repair release following the independent
-Astra Medium Oracle audit of v0.1.4, which returned **PARTIAL** with 10 release
-gates PASS and two operational safeguards PARTIAL. The audit confirmed the
+v0.1.5 is the bounded operational repair release following the internal read-only
+conformance review of v0.1.4, which returned **PARTIAL** with 10 release
+gates PASS and two operational safeguards PARTIAL. The review confirmed the
 release functionality, frozen fixtures and thresholds, T01–T20 evidence,
 strict identity verification, optimized-Python guard, recorded public cleanup
 identity and publication pipeline. No acceptance criteria or thresholds changed.
