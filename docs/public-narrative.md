@@ -57,5 +57,6 @@ recovery and evidence checks; exact tested-image provenance in release
 packaging; ownership-checked disposable test environments; and a reproducible
 public CI and release-verification path. An [EvalGate audit and repair case
 study](case-study-evalgate.md) is part of the public documentation. A separate
-sanitized Northlift delivery-platform case study is maintained outside this
-public repository as a private draft pending separate publication approval.
+sanitized Northlift delivery-platform case study is published outside this
+public repository at
+[northlift/delivery-platform-case-study](https://github.com/northlift/delivery-platform-case-study).
