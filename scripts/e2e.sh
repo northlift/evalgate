@@ -14,7 +14,9 @@ export ARTIFACT_DIR
 mkdir -p "$ARTIFACT_DIR"
 
 "$ROOT/scripts/kind-down.sh"
-make -C "$ROOT" build manager-image worker-image > "$ARTIFACT_DIR/build.log" 2>&1 || {
+make -C "$ROOT" build manager-image worker-image \
+  MANAGER_IMAGE=evalgate-manager:local WORKER_IMAGE=evalgate-worker:local \
+  > "$ARTIFACT_DIR/build.log" 2>&1 || {
   cat "$ARTIFACT_DIR/build.log" >&2
   exit 1
 }
