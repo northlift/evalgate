@@ -91,10 +91,8 @@ tar -xzf "$RELEASE_DIR/evalgate-examples-$VERSION.tgz" -C "$WORK"
 EXAMPLES="$WORK/examples"
 [[ -f "$EXAMPLES/accepted/known-good.yaml" ]] || { echo "examples archive missing known-good.yaml" >&2; exit 1; }
 
-docker load -i "$MANAGER_TAR" >/dev/null
-docker load -i "$WORKER_TAR" >/dev/null
-kind load docker-image "evalgate-manager:$VERSION" --name "$CLUSTER_NAME"
-kind load docker-image "evalgate-worker:$VERSION" --name "$CLUSTER_NAME"
+kind load image-archive "$MANAGER_TAR" --name "$CLUSTER_NAME"
+kind load image-archive "$WORKER_TAR" --name "$CLUSTER_NAME"
 
 kubectl create namespace "$NAMESPACE" >/dev/null
 kubectl label namespace "$NAMESPACE" \

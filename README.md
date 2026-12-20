@@ -99,10 +99,8 @@ test ! -e "$KUBECONFIG"
 unset DOCKER_CONTEXT
 unset HELM_KUBEAPISERVER HELM_KUBETOKEN HELM_KUBEASUSER HELM_KUBEASGROUPS HELM_KUBECAFILE HELM_KUBECONFIG HELM_NAMESPACE
 kind create cluster --name evalgate-demo --kubeconfig "$KUBECONFIG"
-docker load -i evalgate-manager-0.1.2.tar
-docker load -i evalgate-worker-0.1.2.tar
-kind load docker-image evalgate-manager:0.1.2 --name evalgate-demo
-kind load docker-image evalgate-worker:0.1.2 --name evalgate-demo
+kind load image-archive evalgate-manager-0.1.2.tar --name evalgate-demo
+kind load image-archive evalgate-worker-0.1.2.tar --name evalgate-demo
 ```
 
 Prepare a restricted namespace and install the released chart:

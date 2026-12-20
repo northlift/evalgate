@@ -32,6 +32,12 @@ criteria, fixtures and thresholds are unchanged.
   cleared, and teardown failures propagated in E2E, release verification and
   CI. Release packaging refuses symlinked/non-`dist` destinations and requires
   all three E2E execution exports.
+- **Archive-preserving Kind import:** release instructions, release
+  verification and post-publication verification import the distributed image
+  archives with `kind load image-archive` rather than re-saving them through
+  `docker save` + `kind load docker-image`; the latter can create a
+  daemon-specific wrapper index digest that does not match the immutable
+  archive identities recorded in `release-manifest.json`.
 - **Release identity and archival hygiene:** Docker-saved image inspection
   requires the Docker-reported identity to match a descriptor in the archive
   (no sole-manifest fallback); the gate validates source revision, chart

@@ -20,10 +20,8 @@ Summary:
 ```sh
 sha256sum -c SHA256SUMS
 export KUBECONFIG="$PWD/evalgate-demo.kubeconfig"
-docker load -i evalgate-manager-0.1.2.tar
-docker load -i evalgate-worker-0.1.2.tar
-kind load docker-image evalgate-manager:0.1.2 --name evalgate-demo
-kind load docker-image evalgate-worker:0.1.2 --name evalgate-demo
+kind load image-archive evalgate-manager-0.1.2.tar --name evalgate-demo
+kind load image-archive evalgate-worker-0.1.2.tar --name evalgate-demo
 kubectl --kubeconfig "$KUBECONFIG" create namespace evalgate-system
 kubectl --kubeconfig "$KUBECONFIG" label namespace evalgate-system pod-security.kubernetes.io/enforce=restricted --overwrite
 helm --kubeconfig "$KUBECONFIG" install evalgate evalgate-0.1.2.tgz --namespace evalgate-system --wait
@@ -34,9 +32,11 @@ On a non-Kind cluster, publish the two images to a registry and override
 `worker.image.repository/tag/pullPolicy`. `release-manifest.json` records each
 image's `imageId` reported by Docker, optional `configDigest`,
 `manifestDigest`, `indexDigest`, optional `ociIndexDigests`, archive filename and `archiveSha256`; the guard compares the running pod's normalized CRI digest
-against those archive-derived immutable identities. Load release archives with
-`docker load` followed by `kind load docker-image` as shown above so runtime
-image references retain the released tags. Defaults are `evalgate-manager` and
+against those archive-derived immutable identities. Import release archives
+directly with `kind load image-archive` as shown above so containerd retains
+the archive manifest/index identity recorded in `release-manifest.json`; do
+not re-save them through `docker save` + `kind load docker-image`, which can
+create a daemon-specific wrapper index digest. Defaults are `evalgate-manager` and
 `evalgate-worker` with tag equal to `.Chart.AppVersion` (`0.1.2`). The controller
 receives `worker.image.pullPolicy` through `--worker-image-pull-policy` and
 applies it to every execution Job; valid values are `Always`, `IfNotPresent`

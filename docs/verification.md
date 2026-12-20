@@ -71,7 +71,7 @@ The timeout termination elapsed time is recorded as
 
 | Gate | Required reproducible evidence in v0.1.2 |
 |---|---|
-| G01 | Tag workflow builds/packages exact tested images, verifies release bundle on fresh Kind, publishes, then post-publication job downloads public assets and re-verifies them; README quick start uses `set -euo pipefail`, explicit kubeconfig/cluster ownership checks, bounded polling loops with terminal-failure handling and safe cleanup |
+| G01 | Tag workflow builds/packages exact tested images, verifies release bundle on fresh Kind, publishes, then post-publication job downloads public assets and re-verifies them; README quick start uses `set -euo pipefail`, explicit kubeconfig/cluster ownership checks, bounded polling loops with terminal-failure handling and safe cleanup; release archives are imported directly with `kind load image-archive` to preserve manifest/index identities |
 | G02 | Synthetic fixtures only; no GPU, paid endpoint, credentials or cloud account; full T01-T20 |
 | G03 | Independent T02/T03/T04 verification and release-verification promotion/denial checks |
 | G04 | Evidence binds candidate/configuration, observed immutable worker image ID, suite, policy, evaluator, environment, UID/generation, attempt, execution ID, Job UID, timestamps and summary; gate requires full release manifest (revision/chart/manager/worker) and validates strict JSON/attempt/deadline/Job UID; manager Pod image ID checked by release verification |
