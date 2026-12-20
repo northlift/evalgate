@@ -1,6 +1,6 @@
 # Examples
 
-This directory is packaged as `evalgate-examples-0.1.6.tgz` in the public
+This directory is packaged as `evalgate-examples-0.1.7.tgz` in the public
 release. It contains:
 
 - **Manifests** under `accepted/`, `rejected/` and `inconclusive/` for the

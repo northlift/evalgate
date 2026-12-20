@@ -15,13 +15,13 @@ The default demonstration is fully synthetic and deterministic. It needs no
 GPU, paid inference endpoint, external credentials or cloud account, and never
 trusts a verdict reported by the execution worker.
 
-> **Scope of v0.1.6:** EvalGate runs trusted, allowlisted synthetic evaluation
+> **Scope of v0.1.7:** EvalGate runs trusted, allowlisted synthetic evaluation
 > fixtures. It is not a sandbox for hostile LLM code and does not evaluate
 > arbitrary user-supplied agents. See [Security](docs/security.md) for the
 > precise trust model and limitations. Independent audits of v0.1.1 through
-> v0.1.5 returned PARTIAL; v0.1.6 closes remaining cluster-discovery and
-> kubeconfig symlink-confinement findings while retaining strict evidence,
-> recovery, environment and post-publication checks.
+> v0.1.7 returned PARTIAL; v0.1.7 fixes public quick-start Docker endpoint
+> selection while retaining strict evidence, recovery, environment and
+> post-publication checks.
 
 ## How it works
 
@@ -63,26 +63,30 @@ The evidence digest is an integrity checksum, not a signature. `evalgate-gate ve
 
 ## Quick start from the public release
 
-The commands below install the published `v0.1.6` artifacts on a fresh
-disposable [Kind](https://kind.sigs.k8s.io/) cluster. Tested with Kind v0.33.0
-(Kubernetes v1.37.0), Helm v4.3.0 and Linux amd64. For other clusters, load the
+The commands below install the published `v0.1.7` artifacts on a fresh
+disposable [Kind](https://kind.sigs.k8s.io/) cluster. Run these blocks with
+Bash (`bash`), which provides `pipefail` and here-strings. Set `DOCKER_HOST`
+explicitly to the intended disposable Docker endpoint before starting; the
+quick start refuses an unset or changed endpoint and clears ambient
+`DOCKER_CONTEXT`. Tested with Kind v0.33.0 (Kubernetes v1.37.0), Helm v4.3.0
+and Linux amd64. For other clusters, load the
 images into a registry or configure `manager.image.repository`,
 `worker.image.repository` and tags in the Helm chart.
 
-```sh
+```bash
 set -euo pipefail
 mkdir evalgate-release
 cd evalgate-release
-base=https://github.com/northlift/evalgate/releases/download/v0.1.6
+base=https://github.com/northlift/evalgate/releases/download/v0.1.7
 for f in SHA256SUMS LICENSE NOTICE RELEASE_NOTES.md \
          release-manifest.json e2e-summary.json release-verification.json \
          post-publication-verification.json \
          post-publication-verification-exports.tgz \
          accepted-known-good.json rejected-behavioral-regression.json \
          inconclusive-missing-evidence.json release-verification-exports.tgz \
-         evalgate-0.1.6.tgz \
-         evalgate-manager-0.1.6.tar evalgate-worker-0.1.6.tar \
-         evalgate-examples-0.1.6.tgz \
+         evalgate-0.1.7.tgz \
+         evalgate-manager-0.1.7.tar evalgate-worker-0.1.7.tar \
+         evalgate-examples-0.1.7.tgz \
          evalgate-gate-linux-amd64 evalgate-manager-linux-amd64; do
   curl -fsSLO "$base/$f"
 done
@@ -93,29 +97,35 @@ chmod +x evalgate-gate-linux-amd64
 Create a disposable cluster using an explicit kubeconfig file (never reusing
 the ambient CI or cloud context) and load the two released image archives:
 
-```sh
+```bash
 set -euo pipefail
 export KUBECONFIG="$PWD/evalgate-demo.kubeconfig"
 test ! -e "$KUBECONFIG"
+expected_docker_host="${DOCKER_HOST:?set DOCKER_HOST explicitly to the intended disposable Docker endpoint}"
+unset DOCKER_CONTEXT
+export DOCKER_HOST="$expected_docker_host"
+docker info >/dev/null
 cluster_listing="$(kind get clusters)"
 if grep -qx evalgate-demo <<<"$cluster_listing"; then
   echo "refusing to reuse existing Kind cluster evalgate-demo" >&2; exit 1
 fi
-unset DOCKER_CONTEXT
 unset HELM_KUBEAPISERVER HELM_KUBETOKEN HELM_KUBEASUSER HELM_KUBEASGROUPS HELM_KUBECAFILE HELM_KUBECONFIG HELM_NAMESPACE
+test "$DOCKER_HOST" = "$expected_docker_host"
 kind create cluster --name evalgate-demo --kubeconfig "$KUBECONFIG"
 cluster_uid="$(kubectl --kubeconfig "$KUBECONFIG" get namespace kube-system -o jsonpath='{.metadata.uid}')"
 test -n "$cluster_uid"
 test "$(kubectl --kubeconfig "$KUBECONFIG" config current-context)" = "kind-evalgate-demo"
 test "$(kubectl --kubeconfig "$KUBECONFIG" get nodes -o name)" = "node/evalgate-demo-control-plane"
-printf '%s\n%s\n' kind-evalgate-demo "$cluster_uid" > evalgate-demo.ownership
-kind load image-archive evalgate-manager-0.1.6.tar --name evalgate-demo
-kind load image-archive evalgate-worker-0.1.6.tar --name evalgate-demo
+printf '%s\n%s\n%s\n' "$expected_docker_host" kind-evalgate-demo "$cluster_uid" > evalgate-demo.ownership
+test "$DOCKER_HOST" = "$expected_docker_host"
+kind load image-archive evalgate-manager-0.1.7.tar --name evalgate-demo
+test "$DOCKER_HOST" = "$expected_docker_host"
+kind load image-archive evalgate-worker-0.1.7.tar --name evalgate-demo
 ```
 
 Prepare a restricted namespace and install the released chart:
 
-```sh
+```bash
 kubectl --kubeconfig "$KUBECONFIG" create namespace evalgate-system
 kubectl --kubeconfig "$KUBECONFIG" label namespace evalgate-system \
   pod-security.kubernetes.io/enforce=restricted \
@@ -123,15 +133,15 @@ kubectl --kubeconfig "$KUBECONFIG" label namespace evalgate-system \
   pod-security.kubernetes.io/audit=restricted \
   pod-security.kubernetes.io/warn=restricted --overwrite
 helm --kubeconfig "$KUBECONFIG" --kube-context kind-evalgate-demo \
-  install evalgate ./evalgate-0.1.6.tgz --namespace evalgate-system --wait
+  install evalgate ./evalgate-0.1.7.tgz --namespace evalgate-system --wait
 ```
 
 Extract the examples archive, run the known-good candidate, export that fresh
 evaluation from the authenticated Kubernetes API and verify it with the
 released gate binary against the released manifest:
 
-```sh
-tar -xzf evalgate-examples-0.1.6.tgz
+```bash
+tar -xzf evalgate-examples-0.1.7.tgz
 kubectl --kubeconfig "$KUBECONFIG" -n evalgate-system apply -f examples/accepted/known-good.yaml
 deadline=$((SECONDS + 180))
 while :; do
@@ -162,7 +172,7 @@ kubectl --kubeconfig "$KUBECONFIG" -n evalgate-system get agentevaluation demo-k
 Run a deliberately regressed candidate; it must be rejected and the gate must
 deny promotion:
 
-```sh
+```bash
 kubectl --kubeconfig "$KUBECONFIG" -n evalgate-system apply -f examples/rejected/behavioral-regression.yaml
 deadline=$((SECONDS + 180))
 while :; do
@@ -195,30 +205,38 @@ evidence are under [`examples/`](examples/README.md).
 
 Clean up only after proving the recorded disposable cluster identity:
 
-```sh
+```bash
 set -euo pipefail
 export KUBECONFIG="$PWD/evalgate-demo.kubeconfig"
+expected_docker_host="${DOCKER_HOST:?set DOCKER_HOST explicitly to the recorded disposable Docker endpoint}"
+unset DOCKER_CONTEXT
+export DOCKER_HOST="$expected_docker_host"
 test -f evalgate-demo.ownership
-{ IFS= read -r recorded_context; IFS= read -r recorded_uid; } < evalgate-demo.ownership
+{ IFS= read -r recorded_docker_host; IFS= read -r recorded_context; IFS= read -r recorded_uid; } < evalgate-demo.ownership
+test "$recorded_docker_host" = "$expected_docker_host"
 test "$recorded_context" = "kind-evalgate-demo"
 test -n "$recorded_uid"
+docker info >/dev/null
 test "$(kubectl --kubeconfig "$KUBECONFIG" config current-context)" = "$recorded_context"
 test "$(kubectl --kubeconfig "$KUBECONFIG" get namespace kube-system -o jsonpath='{.metadata.uid}')" = "$recorded_uid"
 test "$(kubectl --kubeconfig "$KUBECONFIG" get nodes -o name)" = "node/evalgate-demo-control-plane"
 cluster_listing="$(kind get clusters)"
 grep -qx evalgate-demo <<<"$cluster_listing"
+test "$DOCKER_HOST" = "$expected_docker_host"
 helm --kubeconfig "$KUBECONFIG" --kube-context kind-evalgate-demo \
   uninstall evalgate --namespace evalgate-system --wait
 # The cluster-scoped CRD remains by design; existing evaluation records remain.
 kubectl --kubeconfig "$KUBECONFIG" delete namespace evalgate-system
 kubectl --kubeconfig "$KUBECONFIG" delete crd agentevaluations.evalgate.northlift.dev --ignore-not-found
+test "$DOCKER_HOST" = "$expected_docker_host"
 kind delete cluster --name evalgate-demo --kubeconfig "$KUBECONFIG"
 cd .. && rm -rf evalgate-release
 ```
 
-If `evalgate-demo.ownership` is missing or the context/UID/node differs, stop:
-the kubeconfig no longer proves ownership of the disposable cluster. Never run
-the cleanup against an unverified context or reuse an unrelated cluster.
+If `evalgate-demo.ownership` is missing or the Docker endpoint, context, UID
+or node differs, stop: the files no longer prove ownership of the disposable
+cluster. Never run the cleanup against an unverified Docker daemon or context,
+and never reuse an unrelated cluster.
 
 ## API example
 
@@ -273,7 +291,7 @@ Helm v4.3.0, OpenTofu/Terraform, a dedicated rootless Docker daemon, Kind v0.33.
 and kubectl v1.37.4 for E2E. The scripts are supplied by the project toolchain;
 CI installs pinned versions via [`scripts/ci-install-tools.sh`](scripts/ci-install-tools.sh).
 
-```sh
+```bash
 make ci        # gofmt, go vet, boundary scan, unit tests, Helm lint, CRD drift, Terraform validate
 go test -race ./...
 make e2e       # fresh disposable Kind cluster, Helm install, T01-T20, summary artifact
@@ -289,9 +307,9 @@ is an explicit CI-only exception for an ephemeral runner Docker daemon.
 
 Release packaging and clean-cluster verification:
 
-```sh
+```bash
 make build manager-image worker-image
-VERSION=0.1.6 E2E_SUMMARY=.local/e2e-artifacts/e2e-summary.json make package-release
+VERSION=0.1.7 E2E_SUMMARY=.local/e2e-artifacts/e2e-summary.json make package-release
 RELEASE_DIR=dist/release make verify-release
 ```
 
@@ -319,7 +337,7 @@ then publishes the GitHub Release.
 - [Security and threat model](docs/security.md)
 - [Operations, diagnostics and recovery](docs/operations.md)
 - [Acceptance verification T01-T20 and release gates G01-G12](docs/verification.md)
-- [v0.1.6 release notes](docs/release-notes-v0.1.6.md), [v0.1.3 release notes](docs/release-notes-v0.1.3.md), [v0.1.2 release notes](docs/release-notes-v0.1.2.md), [v0.1.1 release notes](docs/release-notes-v0.1.1.md) and [v0.1.0 release notes](docs/release-notes-v0.1.0.md)
+- [v0.1.7 release notes](docs/release-notes-v0.1.7.md), [v0.1.3 release notes](docs/release-notes-v0.1.3.md), [v0.1.2 release notes](docs/release-notes-v0.1.2.md), [v0.1.1 release notes](docs/release-notes-v0.1.1.md) and [v0.1.0 release notes](docs/release-notes-v0.1.0.md)
 - [EvalGate audit and repair case study](docs/case-study-evalgate.md)
 - [Factual public narrative](docs/public-narrative.md)
 - [Contributing](CONTRIBUTING.md) and [Security policy](SECURITY.md)

@@ -1,5 +1,7 @@
 # EvalGate v0.1.6
 
+> **Audit status:** an independent Astra Medium Oracle audit of v0.1.6 returned PARTIAL (T01–T20 and ten gates PASS) with one public-quickstart Docker endpoint selection finding. v0.1.6 is superseded by v0.1.7; its published assets were not modified.
+
 v0.1.6 is the bounded operational repair release following the independent
 Astra Medium Oracle audit of v0.1.5. All T01–T20 behavioral requirements and ten
 release gates passed; the audit found two remaining operational safeguards and

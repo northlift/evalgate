@@ -6,7 +6,7 @@
 |---|---|
 | 0.1.x | Best-effort security fixes on the public repository |
 
-EvalGate v0.1.6 is tested on Kubernetes v1.37.0 via Kind v0.33.0 (chart
+EvalGate v0.1.7 is tested on Kubernetes v1.37.0 via Kind v0.33.0 (chart
 advertises Kubernetes >=1.30.0). It is a release-verification controller for
 trusted synthetic fixtures, not a hostile-code sandbox or multi-tenant service.
 See [docs/security.md](docs/security.md) for the complete threat model,
