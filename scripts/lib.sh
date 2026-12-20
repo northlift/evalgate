@@ -10,6 +10,18 @@ if [[ -f "$ROOT/.local/env.sh" ]]; then
   source "$ROOT/.local/env.sh"
 fi
 
+# Mandatory harness assertions must never disappear under Python -O or
+# PYTHONOPTIMIZE. Reject optimized execution before any cluster or artifact work.
+if ! python3 - <<'PY_GUARD'
+import sys
+if sys.flags.optimize or not __debug__:
+    raise SystemExit(1)
+PY_GUARD
+then
+  echo "refusing optimized Python execution; unset PYTHONOPTIMIZE and do not pass -O" >&2
+  exit 2
+fi
+
 CLUSTER_NAME="${EVALGATE_KIND_CLUSTER:-evalgate-e2e}"
 DEFAULT_KUBECONFIG="$ROOT/.local/kubeconfig-evalgate"
 KIND_KUBECONFIG_DIR="$ROOT/.local/kind-kubeconfigs"

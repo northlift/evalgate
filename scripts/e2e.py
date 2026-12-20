@@ -7,6 +7,11 @@ scripts/lib.sh; no ambient kubeconfig is used.
 
 from __future__ import annotations
 
+import sys
+
+if sys.flags.optimize or not __debug__:
+    raise SystemExit("refusing optimized Python execution; unset PYTHONOPTIMIZE and do not pass -O")
+
 import copy
 import hashlib
 import json
@@ -15,7 +20,6 @@ import re
 import shutil
 import subprocess
 import tarfile
-import sys
 import time
 import traceback
 from datetime import datetime, timezone
@@ -32,7 +36,7 @@ GATE_BIN = Path(os.environ.get("GATE_BIN", str(ROOT / "dist" / "bin" / "gate")))
 CLUSTER_NAME = os.environ.get("CLUSTER_NAME", "evalgate-e2e")
 DEFAULT_POLICY_FILE = ROOT / "examples" / "policies" / "default-policy.json"
 EXPECTED_K8S = "v1.37.0"
-EXPECTED_CONTROLLER_VERSION = "0.1.3"
+EXPECTED_CONTROLLER_VERSION = "0.1.4"
 TEST_RETENTION = 15
 TERMINAL_PHASES = {"Accepted", "Rejected", "Inconclusive", "Cancelled"}
 

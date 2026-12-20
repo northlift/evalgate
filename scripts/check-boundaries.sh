@@ -3,6 +3,16 @@
 # public Git blob for private infrastructure identifiers, credentials and local
 # state. Findings print only rule names and paths, never matching content.
 set -euo pipefail
+
+if ! python3 - <<'PY_GUARD'
+import sys
+if sys.flags.optimize or not __debug__:
+    raise SystemExit(1)
+PY_GUARD
+then
+  echo "refusing optimized Python execution; unset PYTHONOPTIMIZE and do not pass -O" >&2
+  exit 2
+fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 python3 - <<'PY'

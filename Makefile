@@ -7,7 +7,7 @@ TOOLCHAIN := $(LOCAL)/toolchain
 BIN := $(LOCAL)/bin
 DIST := $(ROOT)/dist
 
-VERSION ?= 0.1.3
+VERSION ?= 0.1.4
 MANAGER_IMAGE ?= evalgate-manager:local
 WORKER_IMAGE ?= evalgate-worker:local
 GO ?= $(shell command -v go 2>/dev/null || echo $(TOOLCHAIN)/go/bin/go)
