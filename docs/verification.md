@@ -33,9 +33,20 @@ audit returned **PARTIAL** with five blocking findings (public scanner
 identifiers, executable identity binding, Job-disappearance/retry durability,
 disposable-environment safeguards and incomplete gate/evidence binding) plus
 measurement, recovery and documentation gaps. Those findings are repaired in
-v0.1.1; the old all-PASS table was withdrawn rather than relied upon. The
-v0.1.1 tag workflow and its published assets are the authoritative evidence for
-the new release revision. Do not claim v0.1.1 PASS from this source file alone.
+v0.1.1. The defective v0.1.0 release was withdrawn, and the canonical public
+repository was rebuilt with a clean history before publishing v0.1.1.
+
+The authoritative run is tag workflow
+[50558775799](https://github.com/northlift/evalgate/actions/runs/50558775799)
+at exact revision `e03fb2b69723329fbf28375ef7210b200749628b`; all five jobs
+(static/unit/race, disposable Kind T01-T20, release packaging, fresh-Kind
+release verification and publication) passed. Main push run
+[50558772699](https://github.com/northlift/evalgate/actions/runs/50558772699)
+also passed at the same revision. Published release
+[v0.1.1](https://github.com/northlift/evalgate/releases/tag/v0.1.1) has 17
+checksummed assets whose `SHA256SUMS` all verify. The table below records the
+evidence attached to that run; the run, release assets and CI logs remain the
+proof rather than this source file.
 
 ## T01-T20 acceptance matrix
 
@@ -53,13 +64,13 @@ the new release revision. Do not claim v0.1.1 PASS from this source file alone.
 | T10 | Controller restart after Job completion recovers terminal result | Controller deleted after Job completed but before verification; restarted controller finalizes the same evaluation once and gate verifies; restart/recreation tests also cover controlled development revisions and deletion during active execution |
 | T11 | Job and lifecycle deadlines bounded and non-accepted | 3-second timeout policy plus Job deadline terminates worker promptly (SIGTERM-aware); `Inconclusive`/`ExecutionTimeout`, no stored evidence; a separate lifecycle-deadline case (`deadlineSeconds: 1`) finalizes `Inconclusive`/`EvaluationDeadlineExceeded`; gate denies both |
 | T12 | Worker crash bounded retries and accurate classification | `worker-crash` with configured retries starts bounded attempts, no more than maxRetries retry, final `Inconclusive`/`WorkerFailed` |
-| T13 | Cancellation during execution cleans up and prevents late acceptance | `spec.execution.cancel` during slow execution deletes owned Job; terminal `Cancelled`/`RequestCancelled`, evidence absent, gate denies |
+| T13 | Cancellation during execution cleans up and prevents late acceptance | `spec.cancel: true` during slow execution deletes owned Job; terminal `Cancelled`/`RequestCancelled`, evidence absent, gate denies; direct deletion of an actively running evaluation cascades Job/Pod cleanup |
 | T14 | Duplicate reconciliation does not create duplicate workload | Repeated reconcile/events on same attempt retain exactly one owned Job and Job UID; a foreign labeled Job/Pod is neither adopted, counted, cleaned up nor trusted as execution evidence |
 | T15 | Concurrent requests enforce execution bound | With capacity 1, two slow evaluations: one runs, the other queues with `CapacityReached` and starts only after first finishes; no overlap |
 | T16 | Delete and recreate same evaluation name does not reuse old UID evidence | Recreated object has new UID; old Job/evidence cannot satisfy it, new execution/evidence bound to new UID; mixed old evidence rejected |
 | T17 | Unsupported configuration rejected without workload | Unsupported candidate/image/image digest, wrong suite/digest, invalid policy including `rejectCriticalViolations: false`, out-of-range retries/deadline all `Rejected` with zero Jobs; CRD schema field constraints verified |
 | T18 | Clean install from packaged chart works | Fresh namespace install from `helm package` output; CRD/RBAC/controller/worker SA/NetworkPolicy/restricted pod security verified; controller args include configured worker pull policy (`Never`) and version/image defaults checked |
-| T19 | Uninstall and reinstall cleanup and fresh install | `helm uninstall` removes release resources while retaining cluster-scoped CRD; fresh reinstall installs cleanly and evaluates accepted |
+| T19 | Clean uninstall, restoration between controlled development revisions and fresh install | `helm uninstall` removes release resources while retaining cluster-scoped CRD and evaluations; a retained accepted export remains gate-verifiable across controlled chart revisions `0.1.1-dev.1` to `0.1.1-dev.2` (documented as development-revision restoration, not compatibility with a prior published production version); a fresh evaluation is accepted after restoration |
 | T20 | No private or paid dependencies in default demo | Full demo runs with no inference credentials/tokens/private registry auth; pod templates have no secret/env credentials; base image pinned |
 
 The harness also checks Prometheus metric names/labels, absence of unbounded
@@ -77,18 +88,18 @@ clean-cluster verification exports are published as
 
 | Gate | v0.1.1 evidence | Required evidence |
 |---|---|---|
-| G01 | PENDING PUBLICATION | Tag CI installs the published chart/image archives and runs the released gate against fresh live exports; authoritative receipt is `release-verification.json` |
-| G02 | PENDING PUBLICATION | T20 plus unit/E2E: deterministic synthetic worker, no inference credentials, GPU, cloud account or paid dependency |
-| G03 | PENDING PUBLICATION | T02 known-good Accepted versus T03 regression Rejected and T04 critical policy violation Rejected, independently re-verified |
-| G04 | PENDING PUBLICATION | Evidence envelope binds candidate configuration, observed immutable worker image ID, suite, policy, evaluator, environment, UID/generation, attempt, deterministic execution ID, Job identity, timestamps and result summary; gate compares against the release manifest |
-| G05 | PENDING PUBLICATION | T05/T06/T07/T08/T11/T12/T16 fail-closed checks; gate denies modified/mismatched/Inconclusive exports and worker image/environment/summary mismatches; export authenticity boundary documented |
-| G06 | PENDING PUBLICATION | T09/T10 restart recovery, missing-Job fail-closed, retry-before-delete durability, T11 Job and whole-lifecycle deadlines, ownership-isolation tests |
-| G07 | PENDING PUBLICATION | T13 cancellation cleanup, T15 capacity/concurrency, T17 resource bounds/rejections, T14/T18 restricted security contexts and cleanup checks |
-| G08 | PENDING PUBLICATION | GitHub-hosted tag run executes static/unit/race, full T01-T20 suite and release verification for the exact release revision |
-| G09 | PENDING PUBLICATION | `docs/security.md`, README scope and `docs/operations.md` document trust model, synthetic fixtures, NetworkPolicy/CNI caveat, disposable-environment safeguards and excluded uses |
-| G10 | PENDING PUBLICATION | Bounded-cardinality metrics, diagnostics, documented methodology, repeated trials, timing/resource measurements and generated release/E2E summaries |
-| G11 | PENDING PUBLICATION | T18 clean install, T19 uninstall/reinstall; release verification repeats clean-cluster install, uninstall/CRD-retention and reinstall procedure |
-| G12 | PENDING PUBLICATION | Self-scanning generic `scripts/check-boundaries.sh`, public history/tag review for v0.1.1, packaging path rejection, CI boundary check, public URLs only |
+| G01 | **PASS** (`released-manager-image`, `known-good-promotion`, 13/13 checks in published `release-verification.json`, run 50558775799) | Tag CI installs the published chart/image archives and runs the released gate against fresh live exports; authoritative receipt is `release-verification.json` |
+| G02 | **PASS** (full T01-T20 on hosted CI with synthetic fixtures and no inference/cloud credentials; release verification repeats released bundle offline) | T20 plus unit/E2E: deterministic synthetic worker, no inference credentials, GPU, cloud account or paid dependency |
+| G03 | **PASS** (hosted T02/T03/T04 plus release-verification `known-good-promotion`, `behavioral-regression-rejection` and `critical-policy-violation-rejection`, all independently verified) | T02 known-good Accepted versus T03 regression Rejected and T04 critical policy violation Rejected, independently re-verified |
+| G04 | **PASS** (hosted T02/T07/T08/T16 and unit/gate binding tests; published `release-manifest.json` binds exact source revision, archive identities and image digests; E2E exports image ID matches worker target config digest; gate requires `--release-manifest`) | Evidence envelope binds candidate configuration, observed immutable worker image ID, suite, policy, evaluator, environment, UID/generation, attempt, deterministic execution ID, Job identity, timestamps and result summary; gate compares against the release manifest |
+| G05 | **PASS** (hosted T05/T06/T07/T08/T11/T11-lifecycle/T12/T16 and release-verification denial cases; published exports include malformed/missing/timeout/worker-crash denials; trust boundary documented) | T05/T06/T07/T08/T11/T12/T16 fail-closed checks; gate denies modified/mismatched/Inconclusive exports and worker image/environment/summary mismatches; export authenticity boundary documented |
+| G06 | **PASS** (hosted T09/T10 restart recovery, T11/T11-lifecycle deadlines, T13/T13-delete cleanup, foreign-owned T14 isolation; unit recovery tests cover missing recorded Job fail-closed, retry/cancel delete interruption and no double attempt increment) | T09/T10 restart recovery, missing-Job fail-closed, retry-before-delete durability, T11 Job and whole-lifecycle deadlines, ownership-isolation tests |
+| G07 | **PASS** (hosted T13/T13-delete/T14/T15/T17/T18/G07 metrics, capacity, security-context, ownership, TTL and cleanup checks; published e2e summary records metrics, resource sampling and timing) | T13 cancellation cleanup, T15 capacity/concurrency, T17 resource bounds/rejections, T14/T18 restricted security contexts and cleanup checks |
+| G08 | **PASS** (tag run 50558775799 exact revision `e03fb2b` passed unit, hosted Kind T01-T20, packaging, fresh-Kind verify and publish; main run 50558772699 passed at the same revision) | GitHub-hosted tag run executes static/unit/race, full T01-T20 suite and release verification for the exact release revision |
+| G09 | **PASS** (`docs/security.md`, README, `docs/operations.md` and release notes document trust model, synthetic fixtures, NetworkPolicy/CNI caveat, disposable-environment safeguards and excluded uses; published assets include those docs) | `docs/security.md`, README scope and `docs/operations.md` document trust model, synthetic fixtures, NetworkPolicy/CNI caveat, disposable-environment safeguards and excluded uses |
+| G10 | **PASS** (bounded metrics verified in hosted run; `evalgate.measurements/v1` records 5/5 acceptance, 5/5 regression detection, 0/5 false rejections, install 6.549s, cold 6.633s, warm 5.769s, lifecycle deadline 1s finalized in 2.662s, cancellation 0.435s, 53.06% CPU and 608.7MiB sampled on 4-vCPU EPYC 7763 15.61GiB runner) | Bounded-cardinality metrics, diagnostics, documented methodology, repeated trials, timing/resource measurements and generated release/E2E summaries |
+| G11 | **PASS** (hosted T18 clean install, T19 controlled dev.1->dev.2 restoration and fresh install; published `release-verification.json` verifies clean-cluster install, uninstall/CRD retention and reinstall) | T18 clean install, T19 uninstall/reinstall; release verification repeats clean-cluster install, uninstall/CRD-retention and reinstall procedure |
+| G12 | **PASS** (self-scanning generic boundary script passes in tag run; canonical public repo rebuilt with clean history, only v0.1.1 tag/release public, 17 asset checksums verified and public metadata/export leak scans passed; v0.1.0 withdrawn) | Self-scanning generic `scripts/check-boundaries.sh`, public history/tag review for v0.1.1, packaging path rejection, CI boundary check, public URLs only |
 
 Status definitions: **PASS** requires executed evidence for the release
 revision; **PENDING PUBLICATION** means source and local tests exist but the
@@ -148,8 +159,16 @@ exports are retained in `release-verification-exports.tgz`.
 - Values in `e2e-summary.json` (for example accepted/rejected/inconclusive
   counts, retry count, timeout count and elapsed timeout measurement) are the
   measurements of record for that run; they are generated, not hand-entered.
-  The public `main` run 50538751455 artifact recorded `t11_elapsed_seconds:
-  5.22` and metrics `accepted=6`, `rejected=11`, `inconclusive=2`,
-  `cancelled=1`, `duration_count=20`, `retries=2`, `timeouts=1` for that run.
-  Local disposable-Kind pre-release runs and the tag CI run include their own
-  generated summary rather than reusing these numbers.
+  The public v0.1.1 tag artifact `e2e-summary.json` (run 50558775799)
+  recorded `t11_elapsed_seconds: 5.99`, `cleanInstallDurationSeconds: 6.549`,
+  `coldKnownGoodExecutionSeconds: 6.633`,
+  `warmKnownGoodExecutionSeconds: 5.769`,
+  `lifecycleDeadlineElapsedSeconds: 2.662`,
+  `t13CancellationCleanupSeconds: 0.435`, 5/5 known-good accepted, 5/5
+  behavioral regressions detected with 0/5 false rejections, metrics
+  `accepted=11`, `rejected=18`, `inconclusive=3`, `cancelled=1`,
+  `duration_count=33`, `retries=2`, `timeouts=1`, and 53.06% CPU /
+  608.7MiB memory sampled during the active slow evaluation on a 4-vCPU AMD
+  EPYC 7763, 15.61 GiB runner with Kind v0.33.0, Kubernetes v1.37.0, Helm
+  v4.3.0 and Docker 29.4.2. Local disposable-Kind runs retain separate
+  summaries and are not substituted for this hosted evidence.
