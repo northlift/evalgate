@@ -57,3 +57,9 @@ def test_classic_and_nested_oci_archives(tmp_path: Path) -> None:
         assert info["manifestDigest"].startswith("sha256:")
         assert info["indexDigest"].startswith("sha256:")
         assert ("ociIndexDigests" in info) is nested
+        assert "configDigest" not in info
+        # Containerd-backed Docker may report the manifest or nested index as .Id.
+        for runtime_id in (info["manifestDigest"], *info.get("ociIndexDigests", [])):
+            alternate = inspect_saved_image(archive, runtime_id)
+            assert alternate["configDigest"] == image_id
+            assert alternate["imageId"] == runtime_id

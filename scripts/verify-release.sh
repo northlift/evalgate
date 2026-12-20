@@ -106,7 +106,7 @@ import json
 import sys
 manifest = json.load(open(sys.argv[1], encoding="utf-8"))
 image = next(i for i in manifest["images"] if i["reference"].startswith(sys.argv[2]))
-for key in ("imageId", "manifestDigest", "indexDigest"):
+for key in ("imageId", "configDigest", "manifestDigest", "indexDigest"):
     if image.get(key):
         print(image[key])
 for digest in image.get("ociIndexDigests", []):

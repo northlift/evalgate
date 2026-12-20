@@ -18,7 +18,7 @@ func writeManifest(t *testing.T, body string) string {
 
 func TestLoadWorkerTarget(t *testing.T) {
 	id := "sha256:" + strings.Repeat("a", 64)
-	path := writeManifest(t, `{"schema":"evalgate.release-manifest/v1","version":"0.1.1","images":[{"reference":"evalgate-manager:0.1.1","imageId":"sha256:`+strings.Repeat("b", 64)+`"},{"reference":"evalgate-worker:0.1.1","imageId":"`+id+`","manifestDigest":"sha256:`+strings.Repeat("c", 64)+`","indexDigest":"sha256:`+strings.Repeat("d", 64)+`","ociIndexDigests":["sha256:`+strings.Repeat("f", 64)+`"]}]}`)
+	path := writeManifest(t, `{"schema":"evalgate.release-manifest/v1","version":"0.1.1","images":[{"reference":"evalgate-manager:0.1.1","imageId":"sha256:`+strings.Repeat("b", 64)+`"},{"reference":"evalgate-worker:0.1.1","imageId":"`+id+`","configDigest":"sha256:`+strings.Repeat("7", 64)+`","manifestDigest":"sha256:`+strings.Repeat("c", 64)+`","indexDigest":"sha256:`+strings.Repeat("d", 64)+`","ociIndexDigests":["sha256:`+strings.Repeat("f", 64)+`"]}]}`)
 	manifest, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
@@ -27,10 +27,10 @@ func TestLoadWorkerTarget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if target.Version != "0.1.1" || target.WorkerImage != "evalgate-worker:0.1.1" || target.WorkerID != id || len(target.WorkerIDs) != 4 {
+	if target.Version != "0.1.1" || target.WorkerImage != "evalgate-worker:0.1.1" || target.WorkerID != id || len(target.WorkerIDs) != 5 {
 		t.Fatalf("unexpected target %+v", target)
 	}
-	if !target.MatchesWorkerID(id) || !target.MatchesWorkerID("sha256:"+strings.Repeat("c", 64)) || !target.MatchesWorkerID("sha256:"+strings.Repeat("d", 64)) || !target.MatchesWorkerID("sha256:"+strings.Repeat("f", 64)) {
+	if !target.MatchesWorkerID(id) || !target.MatchesWorkerID("sha256:"+strings.Repeat("c", 64)) || !target.MatchesWorkerID("sha256:"+strings.Repeat("d", 64)) || !target.MatchesWorkerID("sha256:"+strings.Repeat("f", 64)) || !target.MatchesWorkerID("sha256:"+strings.Repeat("7", 64)) {
 		t.Fatal("all immutable manifest/index/config identities must match")
 	}
 	if target.MatchesWorkerID("sha256:" + strings.Repeat("e", 64)) {

@@ -37,7 +37,8 @@ def inspect_saved_image(archive_path: Path | str, image_id: str) -> dict[str, An
         if not descriptors:
             raise ValueError(f"{archive_path}: no image descriptors in index.json")
 
-        matches: list[tuple[str, list[str]]] = []
+        # (manifest digest, config digest, nested OCI index digests)
+        image_manifests: list[tuple[str, str, list[str]]] = []
 
         def walk(descriptor: dict[str, Any], nested_indexes: list[str]) -> None:
             digest = descriptor.get("digest", "")
@@ -48,32 +49,43 @@ def inspect_saved_image(archive_path: Path | str, image_id: str) -> dict[str, An
                     walk(child, next_indexes)
                 return
             config = obj.get("config")
-            if isinstance(config, dict) and config.get("digest") == image_id:
-                matches.append((digest, nested_indexes))
+            if isinstance(config, dict) and isinstance(config.get("digest"), str):
+                image_manifests.append((digest, config["digest"], nested_indexes))
 
         for descriptor in descriptors:
             walk(descriptor, [])
 
-    unique: dict[str, list[str]] = {}
-    for manifest_digest, nested in matches:
-        unique.setdefault(manifest_digest, [])
+    # A containerd-backed Docker may report the manifest or index digest as
+    # `docker image inspect .Id`, while the saved manifest records the config
+    # digest. Match the runtime identity first, otherwise resolve the single
+    # image manifest in a single-platform saved archive and publish both IDs.
+    matching = [item for item in image_manifests if image_id in (item[1], item[0]) or image_id in item[2]]
+    candidates = matching or image_manifests
+    unique: dict[tuple[str, str], list[str]] = {}
+    for manifest_digest, config_digest, nested in candidates:
+        key = (manifest_digest, config_digest)
+        unique.setdefault(key, [])
         for digest in nested:
-            if digest not in unique[manifest_digest]:
-                unique[manifest_digest].append(digest)
+            if digest not in unique[key]:
+                unique[key].append(digest)
     if not unique:
-        raise ValueError(f"{archive_path}: no image manifest has config digest {image_id}")
+        raise ValueError(f"{archive_path}: no OCI image manifest found")
     if len(unique) != 1:
-        raise ValueError(f"{archive_path}: multiple manifests match config digest {image_id}")
-    manifest_digest, nested_indexes = next(iter(unique.items()))
+        details = [(m, c) for m, c in unique]
+        raise ValueError(
+            f"{archive_path}: {len(unique)} candidate image manifests for {image_id}: {details}"
+        )
+    (manifest_digest, config_digest), nested_indexes = next(iter(unique.items()))
     result: dict[str, Any] = {
         "imageId": image_id,
         "manifestDigest": manifest_digest,
         "indexDigest": "sha256:" + hashlib.sha256(index_raw).hexdigest(),
     }
+    if config_digest != image_id:
+        result["configDigest"] = config_digest
     if nested_indexes:
         result["ociIndexDigests"] = sorted(nested_indexes)
     return result
-
 
 if __name__ == "__main__":
     import sys

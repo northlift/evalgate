@@ -32,8 +32,8 @@ helm --kubeconfig "$KUBECONFIG" install evalgate evalgate-0.1.1.tgz --namespace 
 On a non-Kind cluster, publish the two images to a registry and override
 `manager.image.repository/tag`, `manager.image.pullPolicy` and
 `worker.image.repository/tag/pullPolicy`. `release-manifest.json` records each
-image's config `imageId`, `manifestDigest`, `indexDigest`, optional
-`ociIndexDigests`, archive filename and `archiveSha256`; the guard compares the running pod's normalized CRI digest
+image's `imageId` reported by Docker, optional `configDigest`,
+`manifestDigest`, `indexDigest`, optional `ociIndexDigests`, archive filename and `archiveSha256`; the guard compares the running pod's normalized CRI digest
 against those archive-derived immutable identities. Load release archives with
 `docker load` followed by `kind load docker-image` as shown above so runtime
 image references retain the released tags. Defaults are `evalgate-manager` and

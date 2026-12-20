@@ -47,8 +47,8 @@ object can recompute a self-consistent digest and observations. Therefore:
 - `evalgate-gate verify` requires an independently supplied `--release-manifest`
   and checks the exported request, status, evidence identity and normalized
   observed worker image digest against all immutable identities derived from
-  the distributed worker archive (config ID, OCI manifest digest, archive index
-  digest and any nested OCI index digest), as well as the complete recomputed result summary; an export
+  the distributed worker archive (Docker-reported image ID, config digest, OCI
+  manifest digest, archive index digest and any nested OCI index digest), as well as the complete recomputed result summary; an export
   from a different worker artifact is denied.
 
 ## Fail-closed behavior

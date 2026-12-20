@@ -31,6 +31,7 @@ type Manifest struct {
 type Image struct {
 	Reference       string   `json:"reference"`
 	ImageID         string   `json:"imageId"`
+	ConfigDigest    string   `json:"configDigest,omitempty"`
 	ManifestDigest  string   `json:"manifestDigest,omitempty"`
 	IndexDigest     string   `json:"indexDigest,omitempty"`
 	OCIIndexDigests []string `json:"ociIndexDigests,omitempty"`
@@ -107,6 +108,9 @@ func (m Manifest) WorkerTarget() (Target, error) {
 		}
 		ids = append(ids, id)
 		return nil
+	}
+	if err := add("configDigest", worker.ConfigDigest); err != nil {
+		return Target{}, err
 	}
 	if err := add("manifestDigest", worker.ManifestDigest); err != nil {
 		return Target{}, err
