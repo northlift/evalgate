@@ -87,3 +87,14 @@ def test_classic_and_nested_oci_archives(tmp_path: Path) -> None:
             alternate = inspect_saved_image(archive, runtime_id)
             assert alternate["configDigest"] == image_id
             assert alternate["imageId"] == runtime_id
+
+
+def test_unmatched_runtime_identity_is_rejected(tmp_path: Path) -> None:
+    archive = tmp_path / "image.tar"
+    _write_archive(archive, True)
+    try:
+        inspect_saved_image(archive, "sha256:" + "0" * 64)
+    except ValueError as exc:
+        assert "matches no archive descriptor" in str(exc)
+    else:
+        raise AssertionError("unmatched Docker identity must not use a sole-manifest fallback")

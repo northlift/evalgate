@@ -15,10 +15,14 @@ The default demonstration is fully synthetic and deterministic. It needs no
 GPU, paid inference endpoint, external credentials or cloud account, and never
 trusts a verdict reported by the execution worker.
 
-> **Scope of v0.1.1:** EvalGate runs trusted, allowlisted synthetic evaluation
+> **Scope of v0.1.2:** EvalGate runs trusted, allowlisted synthetic evaluation
 > fixtures. It is not a sandbox for hostile LLM code and does not evaluate
 > arbitrary user-supplied agents. See [Security](docs/security.md) for the
-> precise trust model and limitations.
+> precise trust model and limitations. The independent v0.1.1 re-audit returned
+> PARTIAL; v0.1.2 repairs strict JSON/evidence completeness, lifecycle and
+> replacement-Job recovery, disposable-environment safeguards, final-artifact
+> hygiene, materially different controlled restoration testing, and adds
+> post-publication verification from downloaded public assets.
 
 ## How it works
 
@@ -56,11 +60,11 @@ flowchart LR
 internally consistent, digest-valid and behaviorally/policy accepted; it does
 not authenticate who produced the JSON file. Obtain exports from the
 authenticated Kubernetes API (or an equivalent trusted CI/artifact channel).
-The evidence digest is an integrity checksum, not a signature. `evalgate-gate verify` also requires `--release-manifest` and binds the exported request, stored evidence, observed worker image and image ID to the published release target.
+The evidence digest is an integrity checksum, not a signature. `evalgate-gate verify` also requires `--release-manifest` and binds the exported request, stored evidence, Job UID, timestamps/attempt/deadline, observed worker image and immutable image ID to the published release target. It validates the release revision, chart and image inventory in that manifest, but does not discover the manager's live image ID from an exported evaluation; release verification binds the running manager Pod image ID to the manifest separately. An authentic old export for the identical immutable release target cannot be distinguished from a fresh one without an external freshness/UID source; consumers must obtain exports from the intended authenticated API/CI channel.
 
 ## Quick start from the public release
 
-The commands below install the published `v0.1.1` artifacts on a fresh
+The commands below install the published `v0.1.2` artifacts on a fresh
 disposable [Kind](https://kind.sigs.k8s.io/) cluster. Tested with Kind v0.33.0
 (Kubernetes v1.37.0), Helm v4.3.0 and Linux amd64. For other clusters, load the
 images into a registry or configure `manager.image.repository`,
@@ -68,14 +72,15 @@ images into a registry or configure `manager.image.repository`,
 
 ```sh
 mkdir evalgate-release && cd evalgate-release
-base=https://github.com/northlift/evalgate/releases/download/v0.1.1
+base=https://github.com/northlift/evalgate/releases/download/v0.1.2
 for f in SHA256SUMS LICENSE NOTICE RELEASE_NOTES.md \
          release-manifest.json e2e-summary.json release-verification.json \
+         post-publication-verification.json \
          accepted-known-good.json rejected-behavioral-regression.json \
          inconclusive-missing-evidence.json release-verification-exports.tgz \
-         evalgate-0.1.1.tgz \
-         evalgate-manager-0.1.1.tar evalgate-worker-0.1.1.tar \
-         evalgate-examples-0.1.1.tgz \
+         evalgate-0.1.2.tgz \
+         evalgate-manager-0.1.2.tar evalgate-worker-0.1.2.tar \
+         evalgate-examples-0.1.2.tgz \
          evalgate-gate-linux-amd64 evalgate-manager-linux-amd64; do
   curl -fsSLO "$base/$f"
 done
@@ -87,13 +92,17 @@ Create a disposable cluster using an explicit kubeconfig file (never reusing
 the ambient CI or cloud context) and load the two released image archives:
 
 ```sh
+set -euo pipefail
 export KUBECONFIG="$PWD/evalgate-demo.kubeconfig"
 test ! -e "$KUBECONFIG"
+! kind get clusters | grep -qx evalgate-demo
+unset DOCKER_CONTEXT
+unset HELM_KUBEAPISERVER HELM_KUBETOKEN HELM_KUBEASUSER HELM_KUBEASGROUPS HELM_KUBECAFILE HELM_KUBECONFIG HELM_NAMESPACE
 kind create cluster --name evalgate-demo --kubeconfig "$KUBECONFIG"
-docker load -i evalgate-manager-0.1.1.tar
-docker load -i evalgate-worker-0.1.1.tar
-kind load docker-image evalgate-manager:0.1.1 --name evalgate-demo
-kind load docker-image evalgate-worker:0.1.1 --name evalgate-demo
+docker load -i evalgate-manager-0.1.2.tar
+docker load -i evalgate-worker-0.1.2.tar
+kind load docker-image evalgate-manager:0.1.2 --name evalgate-demo
+kind load docker-image evalgate-worker:0.1.2 --name evalgate-demo
 ```
 
 Prepare a restricted namespace and install the released chart:
@@ -105,8 +114,8 @@ kubectl --kubeconfig "$KUBECONFIG" label namespace evalgate-system \
   pod-security.kubernetes.io/enforce-version=latest \
   pod-security.kubernetes.io/audit=restricted \
   pod-security.kubernetes.io/warn=restricted --overwrite
-helm --kubeconfig "$KUBECONFIG" install evalgate ./evalgate-0.1.1.tgz \
-  --namespace evalgate-system --wait
+helm --kubeconfig "$KUBECONFIG" --kube-context kind-evalgate-demo \
+  install evalgate ./evalgate-0.1.2.tgz --namespace evalgate-system --wait
 ```
 
 Extract the examples archive, run the known-good candidate, export that fresh
@@ -114,10 +123,19 @@ evaluation from the authenticated Kubernetes API and verify it with the
 released gate binary against the released manifest:
 
 ```sh
-tar -xzf evalgate-examples-0.1.1.tgz
+tar -xzf evalgate-examples-0.1.2.tgz
 kubectl --kubeconfig "$KUBECONFIG" -n evalgate-system apply -f examples/accepted/known-good.yaml
-until [ "$(kubectl --kubeconfig "$KUBECONFIG" -n evalgate-system get agentevaluation demo-known-good \
-  -o jsonpath='{.status.phase}')" = "Accepted" ]; do sleep 1; done
+deadline=$((SECONDS + 180))
+while :; do
+  phase="$(kubectl --kubeconfig "$KUBECONFIG" -n evalgate-system get agentevaluation demo-known-good \
+    -o jsonpath='{.status.phase}' 2>/dev/null || true)"
+  case "$phase" in
+    Accepted) break ;;
+    Rejected|Inconclusive|Cancelled) echo "unexpected terminal phase: $phase" >&2; exit 1 ;;
+  esac
+  if (( SECONDS >= deadline )); then echo "timed out waiting for evaluation" >&2; exit 1; fi
+  sleep 1
+done
 kubectl --kubeconfig "$KUBECONFIG" -n evalgate-system get agentevaluation demo-known-good \
   -o jsonpath='{.status.phase} {.status.reasonCode}{"\n"}'
 # Accepted Approved
@@ -138,8 +156,17 @@ deny promotion:
 
 ```sh
 kubectl --kubeconfig "$KUBECONFIG" -n evalgate-system apply -f examples/rejected/behavioral-regression.yaml
-until [ "$(kubectl --kubeconfig "$KUBECONFIG" -n evalgate-system get agentevaluation \
-  demo-behavioral-regression -o jsonpath='{.status.phase}')" = "Rejected" ]; do sleep 1; done
+deadline=$((SECONDS + 180))
+while :; do
+  phase="$(kubectl --kubeconfig "$KUBECONFIG" -n evalgate-system get agentevaluation \
+    demo-behavioral-regression -o jsonpath='{.status.phase}' 2>/dev/null || true)"
+  if [ "$phase" = "Rejected" ]; then break; fi
+  if [ "$phase" = "Accepted" ] || [ "$phase" = "Inconclusive" ] || [ "$phase" = "Cancelled" ]; then
+    echo "unexpected terminal phase: $phase" >&2; exit 1
+  fi
+  if (( SECONDS >= deadline )); then echo "timed out waiting for regression rejection" >&2; exit 1; fi
+  sleep 1
+done
 kubectl --kubeconfig "$KUBECONFIG" -n evalgate-system get agentevaluation demo-behavioral-regression \
   -o jsonpath='{.status.phase} {.status.reasonCode}{"\n"}'
 # Rejected BehavioralRegression
@@ -161,11 +188,13 @@ evidence are under [`examples/`](examples/README.md).
 Clean up:
 
 ```sh
-helm --kubeconfig "$KUBECONFIG" uninstall evalgate --namespace evalgate-system --wait
+helm --kubeconfig "$KUBECONFIG" --kube-context kind-evalgate-demo \
+  uninstall evalgate --namespace evalgate-system --wait
 # The cluster-scoped CRD remains by design; existing evaluation records remain.
 kubectl --kubeconfig "$KUBECONFIG" delete namespace evalgate-system
 kubectl --kubeconfig "$KUBECONFIG" delete crd agentevaluations.evalgate.northlift.dev --ignore-not-found
-kind delete cluster --name evalgate-demo
+kind get clusters | grep -qx evalgate-demo
+kind delete cluster --name evalgate-demo --kubeconfig "$KUBECONFIG"
 cd .. && rm -rf evalgate-release
 ```
 
@@ -190,7 +219,7 @@ Optional `spec.policy` overrides thresholds (`minimumPassRate: 0.95`,
 violation always rejects the candidate; if `spec.policy.rejectCriticalViolations`
 is present it must be `true`. `spec.execution.maxRetries` is bounded from 0 to 5
 and defaults to 0; `spec.execution.deadlineSeconds` is bounded from 1 to 3600
-and defaults to 120 seconds for the whole lifecycle; `spec.execution.cancel: true`
+and defaults to 120 seconds for the whole lifecycle; `spec.cancel: true`
 cancels an evaluation.
 The API is single-namespace and namespaced; see
 [docs/architecture.md](docs/architecture.md) for every field and phase.
@@ -240,7 +269,7 @@ Release packaging and clean-cluster verification:
 
 ```sh
 make build manager-image worker-image
-VERSION=0.1.1 E2E_SUMMARY=.local/e2e-artifacts/e2e-summary.json make package-release
+VERSION=0.1.2 E2E_SUMMARY=.local/e2e-artifacts/e2e-summary.json make package-release
 RELEASE_DIR=dist/release make verify-release
 ```
 
@@ -268,7 +297,9 @@ then publishes the GitHub Release.
 - [Security and threat model](docs/security.md)
 - [Operations, diagnostics and recovery](docs/operations.md)
 - [Acceptance verification T01-T20 and release gates G01-G12](docs/verification.md)
-- [v0.1.1 release notes](docs/release-notes-v0.1.1.md) and [v0.1.0 release notes](docs/release-notes-v0.1.0.md)
+- [v0.1.2 release notes](docs/release-notes-v0.1.2.md), [v0.1.1 release notes](docs/release-notes-v0.1.1.md) and [v0.1.0 release notes](docs/release-notes-v0.1.0.md)
+- [Sanitized Northlift engineering case study](docs/case-study-northlift.md)
+- [Factual public narrative](docs/public-narrative.md)
 - [Contributing](CONTRIBUTING.md) and [Security policy](SECURITY.md)
 - [Examples and evidence provenance](examples/README.md)
 

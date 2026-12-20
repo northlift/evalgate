@@ -31,10 +31,13 @@ fail() {
 
 [[ "$CLUSTER_NAME" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] || fail "invalid disposable Kind cluster name: $CLUSTER_NAME"
 
-# Positive kubeconfig path scoping. Context and ownership are verified again
-# against the live API before any cluster mutation or cleanup.
-if [[ "$KUBECONFIG" != "$DEFAULT_KUBECONFIG" && "$KUBECONFIG" != "$KIND_KUBECONFIG_DIR/"* ]]; then
-  fail "refusing to use a kubeconfig outside the dedicated project paths: $KUBECONFIG"
+# Positive canonical kubeconfig path scoping (symlinks cannot escape). Context
+# and ownership are verified against the live API before every mutation.
+real_kubeconfig="$(realpath -m -- "$KUBECONFIG")"
+real_default_kubeconfig="$(realpath -m -- "$DEFAULT_KUBECONFIG")"
+real_kind_kubeconfig_dir="$(realpath -m -- "$KIND_KUBECONFIG_DIR")"
+if [[ "$real_kubeconfig" != "$real_default_kubeconfig" && "$(dirname "$real_kubeconfig")" != "$real_kind_kubeconfig_dir" ]]; then
+  fail "refusing to use a kubeconfig outside the dedicated canonical project paths: $KUBECONFIG"
 fi
 
 # Docker endpoint must be explicitly set; never silently inherit a default.
@@ -45,8 +48,15 @@ if [[ "$DOCKER_HOST" != "$PROJECT_DOCKER_HOST" ]]; then
   if [[ "${EVALGATE_ALLOW_EXTERNAL_DOCKER:-0}" != "1" ]]; then
     fail "refusing to use a non-project Docker endpoint: $DOCKER_HOST"
   fi
-  [[ -n "${GITHUB_ACTIONS:-}" || -n "${EVALGATE_ALLOW_EXTERNAL_DOCKER_REASON:-}" ]] || fail "external Docker override requires an explicit ephemeral CI context"
+  [[ "${GITHUB_ACTIONS:-}" == "true" && "${CI:-}" == "true" ]] || fail "external Docker override requires an explicit ephemeral GitHub Actions context"
+  [[ "$DOCKER_HOST" == "unix:///var/run/docker.sock" ]] || fail "external Docker override is restricted to the hosted runner socket: $DOCKER_HOST"
 fi
+
+# Ambient selector and Helm API/credential overrides must not redirect a
+# validated invocation to another daemon or Kubernetes API server.
+unset DOCKER_CONTEXT
+unset HELM_KUBEAPISERVER HELM_KUBETOKEN HELM_KUBEASUSER HELM_KUBEASGROUPS HELM_KUBECAFILE HELM_KUBECONFIG HELM_NAMESPACE
+export HELM_KUBECONTEXT="kind-$CLUSTER_NAME"
 
 require_owned_cluster() {
   local kubeconfig_flag=(--kubeconfig "$KUBECONFIG")

@@ -262,6 +262,7 @@ type EvaluationEvidence struct {
 	EvaluationGeneration int64                 `json:"evaluationGeneration"`
 	Attempt              int32                 `json:"attempt"`
 	ExecutionID          string                `json:"executionId"`
+	JobUID               string                `json:"jobUid"`
 	Evaluator            EvaluatorIdentity     `json:"evaluator"`
 	Environment          EnvironmentIdentity   `json:"environment"`
 	StartedAt            string                `json:"startedAt"`

@@ -248,6 +248,27 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 
 	execID := ExecutionID(string(ae.UID), ae.Generation, attempt)
+	expectedJobName := ExecutionJobName(string(ae.UID), ae.Generation, attempt)
+	// Record durable execution intent before creating the named Job. If the
+	// controller is interrupted between creation and observation, a missing Job
+	// is recognized from this intent and fails closed.
+	ae.Status.ObservedGeneration = ae.Generation
+	ae.Status.Attempt = attempt
+	ae.Status.ExecutionID = execID
+	ae.Status.JobName = expectedJobName
+	ae.Status.JobUID = ""
+	ae.Status.StartTime = nil
+	ae.Status.CompletionTime = nil
+	ae.Status.Evidence = nil
+	ae.Status.ResultSummary = nil
+	ae.Status.Phase = apiv1alpha1.PhasePending
+	ae.Status.Decision = ""
+	ae.Status.ReasonCode = apiv1alpha1.ReasonExecutionCreated
+	ae.Status.Message = "execution identity persisted before workload creation"
+	setProgressConditions(&ae)
+	if err := r.updateStatus(ctx, &ae, origStatus); err != nil {
+		return ctrl.Result{}, err
+	}
 	job := BuildJob(JobParameters{
 		Evaluation:            &ae,
 		CandidateID:           plan.candidateID,
@@ -262,6 +283,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		WorkerImagePullPolicy: r.Config.WorkerImagePullPolicy,
 		WorkerSA:              r.Config.WorkerServiceAccount,
 		RetentionSecond:       r.Config.JobRetentionSeconds,
+		LifecycleDeadline:     ae.CreationTimestamp.Time.Add(time.Duration(plan.deadlineSeconds) * time.Second),
 	})
 	if err := r.Create(ctx, job); err != nil {
 		if apierrors.IsAlreadyExists(err) {
@@ -414,7 +436,11 @@ func (r *Reconciler) evaluationDeadlineExceeded(ae *apiv1alpha1.AgentEvaluation,
 }
 
 func recordedExecutionMissing(ae *apiv1alpha1.AgentEvaluation, attempt int32) bool {
-	if ae.Status.ObservedGeneration != ae.Generation || ae.Status.Attempt != attempt || ae.Status.JobUID == "" {
+	if ae.Status.ObservedGeneration != ae.Generation || ae.Status.Attempt != attempt {
+		return false
+	}
+	intentOnly := ae.Status.JobUID == "" && ae.Status.ReasonCode == apiv1alpha1.ReasonExecutionCreated
+	if ae.Status.JobUID == "" && !intentOnly {
 		return false
 	}
 	expectedExecID := ExecutionID(string(ae.UID), ae.Generation, attempt)
@@ -422,7 +448,7 @@ func recordedExecutionMissing(ae *apiv1alpha1.AgentEvaluation, attempt int32) bo
 	if ae.Status.ExecutionID != expectedExecID || ae.Status.JobName != expectedJobName {
 		return false
 	}
-	return ae.Status.Phase == apiv1alpha1.PhaseRunning || ae.Status.Phase == apiv1alpha1.PhaseVerifying
+	return intentOnly || ae.Status.Phase == apiv1alpha1.PhaseRunning || ae.Status.Phase == apiv1alpha1.PhaseVerifying
 }
 
 func ownedByEvaluation(job *batchv1.Job, ae *apiv1alpha1.AgentEvaluation) bool {
@@ -495,25 +521,26 @@ func (r *Reconciler) selectCurrentJob(ctx context.Context, ae *apiv1alpha1.Agent
 			}
 			continue
 		}
-		if current == nil || job.Name == deterministicName {
-			if current != nil {
-				if err := r.deleteJob(ctx, current, "duplicate execution job for same attempt"); err != nil {
-					return nil, err
-				}
+		if job.Name != deterministicName {
+			if err := r.deleteJob(ctx, job, "non-deterministic owned execution job"); err != nil {
+				return nil, err
 			}
-			current = job
 			continue
 		}
-		if err := r.deleteJob(ctx, job, "duplicate execution job for same attempt"); err != nil {
-			return nil, err
+		if current != nil {
+			if err := r.deleteJob(ctx, current, "duplicate execution job for same attempt"); err != nil {
+				return nil, err
+			}
 		}
+		current = job
 	}
 	return current, nil
 }
 
 func (r *Reconciler) deleteJob(ctx context.Context, job *batchv1.Job, reason string) error {
 	propagation := metav1.DeletePropagationBackground
-	if err := r.Delete(ctx, job, client.PropagationPolicy(propagation)); err != nil && !apierrors.IsNotFound(err) {
+	uid := job.UID
+	if err := r.Delete(ctx, job, client.PropagationPolicy(propagation), client.Preconditions{UID: &uid}); err != nil && !apierrors.IsNotFound(err) {
 		metrics.IncCleanupFailure()
 		ctrl.Log.Error(err, "failed to delete owned execution job", "job", job.Name, "reason", reason)
 		return err
@@ -540,6 +567,20 @@ func (r *Reconciler) observeExistingJob(ctx context.Context, ae *apiv1alpha1.Age
 	Error(error, string, ...any)
 }) (ctrl.Result, error) {
 	expectedExecID := ExecutionID(string(ae.UID), ae.Generation, attempt)
+	if ae.Status.JobUID != "" && ae.Status.JobUID != string(job.UID) {
+		ae.Status.Evidence = nil
+		ae.Status.ResultSummary = nil
+		finalizeTerminal(ae, apiv1alpha1.PhaseInconclusive, apiv1alpha1.DecisionInconclusive,
+			apiv1alpha1.ReasonMissingEvidence, "owned execution Job identity changed after observation; refusing to adopt replacement workload")
+		if err := r.updateStatus(ctx, ae, origStatus); err != nil {
+			return ctrl.Result{}, err
+		}
+		recordTerminal(ae)
+		return ctrl.Result{}, nil
+	}
+	if job.UID == "" || job.Name != ExecutionJobName(string(ae.UID), ae.Generation, attempt) {
+		return ctrl.Result{}, errors.New("owned execution Job lacks a valid immutable identity")
+	}
 	ae.Status.Attempt = attempt
 	ae.Status.ExecutionID = expectedExecID
 	ae.Status.JobName = job.Name
@@ -665,6 +706,12 @@ func (r *Reconciler) verifyCompletedJob(ctx context.Context, ae *apiv1alpha1.Age
 		return ctrl.Result{}, nil
 	}
 
+	if r.evaluationDeadlineExceeded(ae, plan) {
+		if err := r.deleteJob(ctx, job, "evaluation lifecycle deadline exceeded during verification"); err != nil {
+			return ctrl.Result{}, err
+		}
+		return fail(apiv1alpha1.ReasonEvaluationDeadlineExceeded, "evaluation lifecycle deadline exceeded before verification completed")
+	}
 	pods, err := r.podsForJob(ctx, job)
 	if err != nil {
 		return ctrl.Result{}, err
@@ -761,6 +808,7 @@ func (r *Reconciler) verifyCompletedJob(ctx context.Context, ae *apiv1alpha1.Age
 		EvaluationGeneration: ae.Generation,
 		Attempt:              attempt,
 		ExecutionID:          expectedExecID,
+		JobUID:               string(job.UID),
 		Evaluator: apiv1alpha1.EvaluatorIdentity{
 			Name:    "evalgate-worker",
 			Version: r.Config.EvaluatorVersion,

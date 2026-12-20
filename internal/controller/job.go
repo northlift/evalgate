@@ -3,6 +3,7 @@ package controller
 import (
 	"fmt"
 	"strconv"
+	"time"
 
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -59,6 +60,7 @@ type JobParameters struct {
 	WorkerImagePullPolicy string
 	WorkerSA              string
 	RetentionSecond       int32
+	LifecycleDeadline     time.Time
 }
 
 // BuildJob constructs the bounded, restricted Kubernetes Job that executes one
@@ -67,6 +69,15 @@ func BuildJob(params JobParameters) *batchv1.Job {
 	eval := params.Evaluation
 	backoffLimit := int32(0)
 	activeDeadline := int64(params.Policy.MaximumDurationSeconds) + deadlineGraceSecond
+	if !params.LifecycleDeadline.IsZero() {
+		remaining := int64(time.Until(params.LifecycleDeadline).Seconds()) + deadlineGraceSecond
+		if remaining < 1 {
+			remaining = 1
+		}
+		if remaining < activeDeadline {
+			activeDeadline = remaining
+		}
+	}
 	ttl := params.RetentionSecond
 	if ttl < 0 {
 		ttl = 0

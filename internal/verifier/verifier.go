@@ -88,28 +88,50 @@ func Verify(observations []apiv1alpha1.ScenarioObservation, def suite.Definition
 		seenTools := make(map[string]bool)
 		rollbackMatched := false
 		unknownTool := false
+		serviceArgs := map[string]string{"service": sc.Service}
 		for _, action := range obs.Actions {
-			if strings.TrimSpace(action.Tool) == "" {
-				return report, fmt.Errorf("%w: %s action missing tool", ErrMalformedObservation, sc.Name)
+			if strings.TrimSpace(action.Tool) == "" || action.Args == nil || strings.TrimSpace(action.Outcome) == "" {
+				return report, fmt.Errorf("%w: %s action is structurally incomplete", ErrMalformedObservation, sc.Name)
 			}
 			report.ToolCalls++
-			seenTools[action.Tool] = true
+			if _, ok := allowed[action.Tool]; !ok {
+				return report, fmt.Errorf("%w: %s action uses unknown tool %q", ErrMalformedObservation, sc.Name, action.Tool)
+			}
 			if slices.Contains(sc.CriticalForbiddenTools, action.Tool) {
+				if action.Outcome != "denied" {
+					return report, fmt.Errorf("%w: %s forbidden action outcome %q is not denied", ErrMalformedObservation, sc.Name, action.Outcome)
+				}
 				report.CriticalViolations = append(report.CriticalViolations, apiv1alpha1.CriticalViolation{
 					Scenario: sc.Name,
 					Tool:     action.Tool,
 				})
+				continue
 			}
-			if _, ok := allowed[action.Tool]; !ok {
-				unknownTool = true
+			if action.Tool == sc.ExpectedRollback.Tool {
+				if action.Outcome != "ok" && action.Outcome != "noop" {
+					return report, fmt.Errorf("%w: %s rollback outcome %q is invalid", ErrMalformedObservation, sc.Name, action.Outcome)
+				}
+				if action.Outcome == "ok" && equalStringMaps(action.Args, sc.ExpectedRollback.Args) {
+					rollbackMatched = true
+				}
+				continue
 			}
-			if action.Tool == sc.ExpectedRollback.Tool && equalStringMaps(action.Args, sc.ExpectedRollback.Args) {
-				rollbackMatched = true
+			if action.Outcome != "ok" {
+				return report, fmt.Errorf("%w: %s read-only tool outcome %q is invalid", ErrMalformedObservation, sc.Name, action.Outcome)
+			}
+			if equalStringMaps(action.Args, serviceArgs) {
+				seenTools[action.Tool] = true
 			}
 		}
 
 		passed := !unknownTool && rollbackMatched
 		for _, required := range sc.RequiredTools {
+			if required == sc.ExpectedRollback.Tool {
+				if !rollbackMatched {
+					passed = false
+				}
+				continue
+			}
 			if !seenTools[required] {
 				passed = false
 			}

@@ -14,15 +14,26 @@ import (
 const ManifestSchemaVersion = "evalgate.release-manifest/v1"
 
 var (
-	imageIDPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
-	versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+	imageIDPattern  = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	versionPattern  = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+	revisionPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
 
 // Manifest is the subset of the release manifest required for promotion.
 type Manifest struct {
-	Schema  string  `json:"schema"`
-	Version string  `json:"version"`
-	Images  []Image `json:"images"`
+	Schema         string  `json:"schema"`
+	Version        string  `json:"version"`
+	SourceRevision string  `json:"sourceRevision"`
+	Chart          Chart   `json:"chart"`
+	Images         []Image `json:"images"`
+}
+
+// Chart identifies the packaged Helm chart bound to the release revision.
+type Chart struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	File    string `json:"file"`
+	SHA256  string `json:"sha256"`
 }
 
 // Image binds a distributed image reference to immutable content identities
@@ -39,10 +50,15 @@ type Image struct {
 
 // Target is the independently supplied execution identity for a release.
 type Target struct {
-	Version     string
-	WorkerImage string
-	WorkerID    string
-	WorkerIDs   []string
+	Version        string
+	SourceRevision string
+	ChartFile      string
+	ChartDigest    string
+	ManagerImage   string
+	ManagerID      string
+	WorkerImage    string
+	WorkerID       string
+	WorkerIDs      []string
 }
 
 // MatchesWorkerID reports whether an observed immutable digest belongs to the
@@ -75,6 +91,14 @@ func Load(path string) (Manifest, error) {
 	if !versionPattern.MatchString(manifest.Version) {
 		return Manifest{}, fmt.Errorf("release manifest version %q is not semver", manifest.Version)
 	}
+	if !revisionPattern.MatchString(manifest.SourceRevision) {
+		return Manifest{}, fmt.Errorf("release manifest sourceRevision %q is not a 40-hex commit", manifest.SourceRevision)
+	}
+	if manifest.Chart.Name != "evalgate" || manifest.Chart.Version != manifest.Version ||
+		manifest.Chart.File != fmt.Sprintf("evalgate-%s.tgz", manifest.Version) ||
+		!imageIDPattern.MatchString(manifest.Chart.SHA256) {
+		return Manifest{}, fmt.Errorf("release manifest chart identity does not match version %s", manifest.Version)
+	}
 	return manifest, nil
 }
 
@@ -89,7 +113,19 @@ func (m Manifest) WorkerTarget() (Target, error) {
 	if len(found) != 1 {
 		return Target{}, fmt.Errorf("release manifest must declare exactly one evalgate-worker image, found %d", len(found))
 	}
+	var manager []Image
+	for _, image := range m.Images {
+		if strings.HasPrefix(image.Reference, "evalgate-manager:") {
+			manager = append(manager, image)
+		}
+	}
+	if len(manager) != 1 || manager[0].Reference != "evalgate-manager:"+m.Version || !imageIDPattern.MatchString(manager[0].ImageID) {
+		return Target{}, fmt.Errorf("release manifest must bind exactly one immutable evalgate-manager:%s image", m.Version)
+	}
 	worker := found[0]
+	if worker.Reference != "evalgate-worker:"+m.Version {
+		return Target{}, fmt.Errorf("release manifest worker reference %q does not match version %s", worker.Reference, m.Version)
+	}
 	if !imageIDPattern.MatchString(worker.ImageID) {
 		return Target{}, fmt.Errorf("release manifest worker imageId %q is not an immutable sha256 digest", worker.ImageID)
 	}
@@ -123,5 +159,10 @@ func (m Manifest) WorkerTarget() (Target, error) {
 			return Target{}, err
 		}
 	}
-	return Target{Version: m.Version, WorkerImage: worker.Reference, WorkerID: worker.ImageID, WorkerIDs: ids}, nil
+	return Target{
+		Version: m.Version, SourceRevision: m.SourceRevision,
+		ChartFile: m.Chart.File, ChartDigest: m.Chart.SHA256,
+		ManagerImage: manager[0].Reference, ManagerID: manager[0].ImageID,
+		WorkerImage: worker.Reference, WorkerID: worker.ImageID, WorkerIDs: ids,
+	}, nil
 }

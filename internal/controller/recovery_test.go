@@ -370,3 +370,98 @@ func TestCancelDeleteInterruptionRecoversCleanup(t *testing.T) {
 		t.Fatal("cancelled evaluation must not retain evidence or summary")
 	}
 }
+
+func TestRecordedExecutionIntentWithoutJobFailsClosed(t *testing.T) {
+	ae := validEvaluation()
+	ae.Status = apiv1alpha1.AgentEvaluationStatus{
+		ObservedGeneration: ae.Generation,
+		Phase:              apiv1alpha1.PhasePending,
+		ReasonCode:         apiv1alpha1.ReasonExecutionCreated,
+		Attempt:            1,
+		ExecutionID:        ExecutionID(string(ae.UID), ae.Generation, 1),
+		JobName:            ExecutionJobName(string(ae.UID), ae.Generation, 1),
+	}
+	c := &memoryClient{ae: *ae.DeepCopy()}
+	r := &Reconciler{Client: c, Config: Config{
+		WorkerImage: "evalgate-worker:test", WorkerServiceAccount: "evalgate-worker",
+		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.2",
+		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.2",
+	}}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ae.Namespace, Name: ae.Name}}
+	if _, err := r.Reconcile(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	if c.ae.Status.Phase != apiv1alpha1.PhaseInconclusive || c.ae.Status.ReasonCode != apiv1alpha1.ReasonMissingEvidence {
+		t.Fatalf("durable intent without Job must fail closed, got %s/%s", c.ae.Status.Phase, c.ae.Status.ReasonCode)
+	}
+	if len(c.jobs) != 0 {
+		t.Fatalf("intent without Job must not create a replacement workload: %+v", c.jobs)
+	}
+}
+
+func TestRecordedJobUIDReplacementIsRejected(t *testing.T) {
+	ae := validEvaluation()
+	start := metav1.Now()
+	jobName := ExecutionJobName(string(ae.UID), ae.Generation, 1)
+	ae.Status = apiv1alpha1.AgentEvaluationStatus{
+		ObservedGeneration: ae.Generation,
+		Phase:              apiv1alpha1.PhaseRunning,
+		ReasonCode:         apiv1alpha1.ReasonExecutionRunning,
+		Attempt:            1,
+		ExecutionID:        ExecutionID(string(ae.UID), ae.Generation, 1),
+		JobName:            jobName,
+		JobUID:             "recorded-old-uid",
+		StartTime:          &start,
+	}
+	controller := true
+	replacement := batchv1.Job{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: jobName, Namespace: ae.Namespace, UID: types.UID("replacement-new-uid"),
+			Labels: map[string]string{
+				LabelComponent: ComponentExecution, LabelEvaluationUID: string(ae.UID),
+				LabelGeneration: "1", LabelAttempt: "1",
+			},
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: apiv1alpha1.GroupVersion.String(), Kind: "AgentEvaluation",
+				Name: ae.Name, UID: ae.UID, Controller: &controller,
+			}},
+		},
+	}
+	c := &memoryClient{ae: *ae.DeepCopy(), jobs: []batchv1.Job{replacement}}
+	r := &Reconciler{Client: c, Config: Config{
+		WorkerImage: "evalgate-worker:test", WorkerServiceAccount: "evalgate-worker",
+		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.2",
+		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.2",
+	}}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ae.Namespace, Name: ae.Name}}
+	if _, err := r.Reconcile(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	if c.ae.Status.JobUID != "recorded-old-uid" {
+		t.Fatalf("controller adopted replacement Job UID %q", c.ae.Status.JobUID)
+	}
+	if c.ae.Status.Phase != apiv1alpha1.PhaseInconclusive || c.ae.Status.ReasonCode != apiv1alpha1.ReasonMissingEvidence {
+		t.Fatalf("replacement Job must fail closed, got %s/%s", c.ae.Status.Phase, c.ae.Status.ReasonCode)
+	}
+	if c.ae.Status.Evidence != nil {
+		t.Fatal("replacement Job must not yield acceptance evidence")
+	}
+}
+
+func TestBuildJobBoundsActiveDeadlineByRemainingLifecycle(t *testing.T) {
+	ae := testEvaluation()
+	job := BuildJob(JobParameters{
+		Evaluation: ae, CandidateID: "known-good", FixtureVersion: "1",
+		SuiteName: "tool-use-regression", SuiteDigest: "sha256:suite", PolicyDigest: "sha256:policy",
+		Policy: testPolicy(), Attempt: 1, ExecutionID: ExecutionID(string(ae.UID), ae.Generation, 1),
+		WorkerImage: "worker:test", WorkerSA: "evalgate-worker", RetentionSecond: 300,
+		LifecycleDeadline: time.Now().Add(8 * time.Second),
+	})
+	if job.Spec.ActiveDeadlineSeconds == nil {
+		t.Fatal("missing active deadline")
+	}
+	got := *job.Spec.ActiveDeadlineSeconds
+	if got < 1 || got > 12 {
+		t.Fatalf("job deadline %d did not respect remaining lifecycle budget", got)
+	}
+}

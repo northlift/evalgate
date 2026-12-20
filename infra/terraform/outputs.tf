@@ -15,5 +15,5 @@ output "limit_range_name" {
 
 output "helm_install_command" {
   description = "Example command to install the EvalGate chart into the prepared namespace."
-  value       = "helm install evalgate ./evalgate-0.1.0.tgz --namespace ${kubernetes_namespace_v1.evalgate.metadata[0].name} --wait"
+  value       = "helm install evalgate ./evalgate-0.1.2.tgz --namespace ${kubernetes_namespace_v1.evalgate.metadata[0].name} --wait"
 }

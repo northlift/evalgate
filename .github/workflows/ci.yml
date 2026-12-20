@@ -77,8 +77,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist/e2e-images
-          docker save evalgate-manager:local -o dist/e2e-images/evalgate-manager-local.tar
-          docker save evalgate-worker:local -o dist/e2e-images/evalgate-worker-local.tar
+          VERSION="$(sed -n 's/^VERSION ?= //p' Makefile)"
+          docker image inspect "evalgate-manager:${VERSION}" "evalgate-worker:${VERSION}" >/dev/null
+          docker save "evalgate-manager:${VERSION}" -o dist/e2e-images/evalgate-manager.tar
+          docker save "evalgate-worker:${VERSION}" -o dist/e2e-images/evalgate-worker.tar
       - name: Upload acceptance-tested images
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -99,7 +101,7 @@ jobs:
           retention-days: 14
       - name: Remove disposable Kind cluster
         if: always()
-        run: ./scripts/kind-down.sh || true
+        run: ./scripts/kind-down.sh
 
   release-artifacts:
     env:
@@ -130,11 +132,15 @@ jobs:
       - name: Build release binaries and package acceptance-tested images
         run: |
           set -euo pipefail
-          docker load -i dist/e2e-images/evalgate-manager-local.tar
-          docker load -i dist/e2e-images/evalgate-worker-local.tar
+          VERSION="${GITHUB_REF_NAME#v}"
+          docker load -i dist/e2e-images/evalgate-manager.tar
+          docker load -i dist/e2e-images/evalgate-worker.tar
+          docker image inspect "evalgate-manager:${VERSION}" "evalgate-worker:${VERSION}" >/dev/null
+          docker tag "evalgate-manager:${VERSION}" evalgate-manager:local
+          docker tag "evalgate-worker:${VERSION}" evalgate-worker:local
           make build
           docker image inspect evalgate-manager:local evalgate-worker:local >/dev/null
-          VERSION="${GITHUB_REF_NAME#v}" ./scripts/package-release.sh
+          VERSION="${VERSION}" ./scripts/package-release.sh
       - name: Upload release bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -174,7 +180,7 @@ jobs:
           retention-days: 7
       - name: Remove disposable Kind cluster
         if: always()
-        run: ./scripts/kind-down.sh || true
+        run: ./scripts/kind-down.sh
 
   release-publish:
     name: publish public release
@@ -229,3 +235,56 @@ jobs:
             --title "EvalGate $GITHUB_REF_NAME" \
             --notes-file "docs/release-notes-v${VERSION}.md" \
             --verify-tag
+
+  release-post-publish:
+    env:
+      # GitHub-hosted runners provide an ephemeral dedicated Docker daemon.
+      DOCKER_HOST: unix:///var/run/docker.sock
+      EVALGATE_ALLOW_EXTERNAL_DOCKER: "1"
+    name: verify published release from public assets
+    needs: release-publish
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install pinned Helm, Kind and kubectl
+        run: ./scripts/ci-install-tools.sh helm kind kubectl
+      - name: Download published public release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/public-release dist/post-publication
+          gh release download "$GITHUB_REF_NAME" --dir dist/public-release --clobber
+          test -f dist/public-release/release-manifest.json
+          test -f dist/public-release/SHA256SUMS
+      - name: Scan and verify downloaded public release on fresh Kind
+        run: |
+          set -euo pipefail
+          python3 scripts/scan-release-artifacts.py "$PWD/dist/public-release"
+          RELEASE_DIR="$PWD/dist/public-release" \
+            VERIFICATION_OUT="$PWD/dist/post-publication/post-publication-verification.json" \
+            ./scripts/verify-release.sh
+      - name: Attach post-publication verification receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python3 scripts/scan-release-artifacts.py "$PWD/dist/post-publication"
+          gh release upload "$GITHUB_REF_NAME" \
+            dist/post-publication/post-publication-verification.json --clobber
+      - name: Upload post-publication verification
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: post-publication-verification
+          path: dist/post-publication/post-publication-verification.json
+          retention-days: 14
+      - name: Remove disposable Kind cluster
+        if: always()
+        run: ./scripts/kind-down.sh

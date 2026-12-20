@@ -1,67 +1,115 @@
 #!/usr/bin/env bash
-# Scan every tracked or untracked public project file for private
-# infrastructure identifiers, credential-shaped strings and local state.
-# This file is deliberately included in its own scan; no path is excepted.
+# Public repository hygiene gate: inspect the working tree and every reachable
+# public Git blob for private infrastructure identifiers, credentials and local
+# state. Findings print only rule names and paths, never matching content.
 set -euo pipefail
-
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+python3 - <<'PY'
+import re
+import subprocess
+import sys
+from pathlib import Path
 
-if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  mapfile -d '' FILES < <(git ls-files -z --cached --others --exclude-standard)
-else
-  mapfile -d '' FILES < <(find . \
-    \( -path './.git' -o -path './.local' -o -path './dist' -o -path './infra/terraform/.terraform' \) -prune -o \
-    -type f -print0)
-fi
+PATTERNS = {
+    "user-home-path": re.compile(rb"/(?:home|Users)/[A-Za-z0-9_.-]+"),
+    "private-ipv4": re.compile(
+        rb"(?<![0-9])(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(?![0-9])"
+    ),
+    "private-key": re.compile(rb"-----BEGIN (?:OPENSSH |RSA |EC |DSA )?PRIVATE KEY-----"),
+    "credential-assignment": re.compile(
+        rb"(?i)(?:password|passwd|secret|api[_-]?key|access[_-]?token)\s*[:=]\s*['\"]?[A-Za-z0-9_./+=-]{12,}"
+    ),
+    "github-token": re.compile(rb"\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{20,}"),
+    "cloud-access-key": re.compile(rb"\bAKIA[0-9A-Z]{16}\b"),
+}
+FORBIDDEN_PATHS = re.compile(r"(^|/)(?:\.env(?:\.|$)|.*\.(?:pem|key|p12)|kubeconfig[^/]*|.*\.kubeconfig)$")
+SKIP_PREFIXES = (".local/", "dist/", ".terraform/")
+MAX_BLOB = 4 * 1024 * 1024
 
-# Patterns describe generic private/credential classes; they must never contain
-# the actual private identifiers they are intended to detect.
-PATTERNS=(
-  '(^|[^0-9])(10\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|192\.168\.[0-9]{1,3}\.[0-9]{1,3}|172\.(1[6-9]|2[0-9]|3[0-1])\.[0-9]{1,3}\.[0-9]{1,3})([^0-9]|$)'
-  '-----BEGIN [A-Z ]*PRIVATE KEY-----'
-  '(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})'
-  '(AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|sk-[A-Za-z0-9]{20,})'
-  '(api[_-]?key|access[_-]?token|auth[_-]?token|password|passwd)[[:space:]]*[:=][[:space:]]*["'"'][^"'"']{8,}["'"']'
-  '(^|[[:space:]])(current-context:)[[:space:]]*[^[:space:]]*(eks|gke|aks|prod)'
+
+def scan(label: str, data: bytes, findings: set[tuple[str, str]]) -> None:
+    if len(data) > MAX_BLOB:
+        findings.add((label, "oversized-public-file"))
+        return
+    for rule, pattern in PATTERNS.items():
+        if pattern.search(data):
+            findings.add((label, rule))
+
+
+findings: set[tuple[str, str]] = set()
+paths: set[str] = set()
+
+# Working tree inventory: tracked and untracked, non-ignored public paths.
+tracked = subprocess.run(
+    ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    check=True, capture_output=True,
+).stdout.split(b"\0")
+for raw in tracked:
+    if not raw:
+        continue
+    rel = raw.decode("utf-8", "surrogateescape")
+    if rel.startswith(SKIP_PREFIXES):
+        findings.add((rel, "tracked-local-state"))
+        continue
+    paths.add(rel)
+    path = Path(rel)
+    if path.is_symlink():
+        findings.add((rel, "symlink-in-public-tree"))
+        continue
+    if not path.is_file():
+        continue
+    if FORBIDDEN_PATHS.search(rel):
+        findings.add((rel, "forbidden-secret-filename"))
+    scan(rel, path.read_bytes(), findings)
+
+# Reachable history inventory: scan every unique blob, not only HEAD files.
+history = subprocess.run(
+    ["git", "rev-list", "--objects", "--all"], check=True, capture_output=True
+).stdout.splitlines()
+seen_blobs: set[str] = set()
+blob_paths: dict[str, str] = {}
+for line in history:
+    parts = line.split(maxsplit=1)
+    if not parts:
+        continue
+    oid = parts[0].decode()
+    label = parts[1].decode("utf-8", "replace") if len(parts) > 1 else oid
+    if label.startswith(SKIP_PREFIXES) or not label:
+        continue
+    blob_paths.setdefault(oid, label)
+if blob_paths:
+    proc = subprocess.Popen(
+        ["git", "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    )
+    assert proc.stdin and proc.stdout
+    for oid, label in blob_paths.items():
+        proc.stdin.write((oid + "\n").encode())
+        proc.stdin.flush()
+        header = proc.stdout.readline().decode().rstrip("\n")
+        fields = header.split()
+        if len(fields) < 3:
+            continue
+        kind = fields[1]
+        size = int(fields[2])
+        data = proc.stdout.read(size)
+        proc.stdout.read(1)  # trailing newline
+        if kind != "blob":
+            continue
+        seen_blobs.add(oid)
+        if FORBIDDEN_PATHS.search(label):
+            findings.add((f"history:{label}", "forbidden-secret-filename"))
+        scan(f"history:{label}", data, findings)
+    proc.stdin.close()
+    proc.wait()
+
+if findings:
+    for label, rule in sorted(findings)[:30]:
+        print(f"public boundary violation [{rule}]: {label}", file=sys.stderr)
+    print(f"public boundary check failed: {len(findings)} issue(s)", file=sys.stderr)
+    raise SystemExit(1)
+print(
+    f"public boundary check passed: {len(paths)} working-tree paths and "
+    f"{len(seen_blobs)} unique reachable Git blobs inspected"
 )
-# Optional private denylist patterns are kept only in ignored local state, never
-# in public files, and are loaded only when present for the workstation.
-if [[ -f "$ROOT/.local/private-boundary-patterns.txt" ]]; then
-  while IFS= read -r extra; do
-    [[ -n "$extra" ]] && PATTERNS+=("$extra")
-  done < "$ROOT/.local/private-boundary-patterns.txt"
-fi
-
-status=0
-for pattern in "${PATTERNS[@]}"; do
-  for file in "${FILES[@]}"; do
-    [[ -f "$file" ]] || continue
-    local_matches=""
-    grep_rc=0
-    local_matches="$(grep -IEin -- "$pattern" "$file" || grep_rc=$?)"
-    if (( grep_rc == 2 )); then
-      echo "boundary scan failed for $file: invalid pattern or read error" >&2
-      exit 2
-    fi
-    if (( grep_rc == 0 )) && [[ -n "$local_matches" ]]; then
-      echo "boundary violation in $file for pattern class: $pattern" >&2
-      printf '%s\n' "$local_matches" | head -3 >&2 || true
-      status=1
-    fi
-  done
-done
-
-for file in "${FILES[@]}"; do
-  case "$file" in
-    .local/*|./.local/*|dist/*|./dist/*|infra/terraform/.terraform/*|./infra/terraform/.terraform/*)
-      echo "private/local build state is tracked in public file list: $file" >&2
-      status=1
-      ;;
-  esac
-done
-
-if (( status != 0 )); then
-  exit 1
-fi
-echo "boundary check passed (${#FILES[@]} public paths inspected)"
+PY

@@ -22,6 +22,7 @@ import (
 	"evalgate.northlift.dev/internal/evidence"
 	"evalgate.northlift.dev/internal/policy"
 	"evalgate.northlift.dev/internal/release"
+	"evalgate.northlift.dev/internal/strictjson"
 	"evalgate.northlift.dev/internal/suite"
 	"evalgate.northlift.dev/internal/verifier"
 )
@@ -63,9 +64,7 @@ func loadPolicySpec(path string) (apiv1alpha1.PolicySpec, error) {
 	if err != nil {
 		return spec, err
 	}
-	dec := json.NewDecoder(bytes.NewReader(b))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&spec); err != nil {
+	if err := strictjson.Decode(b, &spec); err != nil {
 		return spec, fmt.Errorf("parse policy file: %w", err)
 	}
 	return spec, nil
@@ -129,9 +128,43 @@ func runVerify(args []string) error {
 	if err != nil {
 		return err
 	}
+	for _, path := range [][]string{
+		{"metadata", "name"}, {"metadata", "uid"}, {"metadata", "generation"}, {"metadata", "creationTimestamp"},
+		{"spec", "candidate", "id"}, {"spec", "suite", "name"}, {"spec", "suite", "digest"},
+		{"status", "phase"}, {"status", "decision"}, {"status", "reasonCode"}, {"status", "observedGeneration"},
+		{"status", "attempt"}, {"status", "executionId"}, {"status", "jobName"}, {"status", "jobUid"},
+		{"status", "startTime"}, {"status", "completionTime"}, {"status", "candidateIdentity"}, {"status", "suiteIdentity"},
+		{"status", "policyDigest"}, {"status", "resultSummary"}, {"status", "evidence"},
+		{"status", "resultSummary", "scenariosTotal"}, {"status", "resultSummary", "scenariosPassed"},
+		{"status", "resultSummary", "passRate"}, {"status", "resultSummary", "toolCalls"},
+		{"status", "resultSummary", "durationMillis"},
+		{"status", "evidence", "schemaVersion"}, {"status", "evidence", "candidate"}, {"status", "evidence", "suite"},
+		{"status", "evidence", "policy"}, {"status", "evidence", "policyDigest"}, {"status", "evidence", "evaluationUid"},
+		{"status", "evidence", "evaluationGeneration"}, {"status", "evidence", "attempt"}, {"status", "evidence", "executionId"},
+		{"status", "evidence", "jobUid"}, {"status", "evidence", "evaluator"}, {"status", "evidence", "environment"},
+		{"status", "evidence", "startedAt"}, {"status", "evidence", "completedAt"}, {"status", "evidence", "scenarios"},
+		{"status", "evidence", "digest"},
+		{"status", "evidence", "candidate", "id"}, {"status", "evidence", "candidate", "fixtureVersion"},
+		{"status", "evidence", "candidate", "configurationDigest"}, {"status", "evidence", "candidate", "image"},
+		{"status", "evidence", "candidate", "imageId"}, {"status", "evidence", "suite", "name"},
+		{"status", "evidence", "suite", "version"}, {"status", "evidence", "suite", "digest"},
+		{"status", "evidence", "policy", "minimumPassRate"}, {"status", "evidence", "policy", "maximumToolCalls"},
+		{"status", "evidence", "policy", "maximumDurationSeconds"}, {"status", "evidence", "policy", "rejectCriticalViolations"},
+		{"status", "evidence", "evaluator", "name"}, {"status", "evidence", "evaluator", "version"},
+		{"status", "evidence", "evaluator", "image"}, {"status", "evidence", "evaluator", "imageId"},
+		{"status", "evidence", "environment", "kubernetesVersion"}, {"status", "evidence", "environment", "controllerVersion"},
+		{"status", "evidence", "environment", "workerImage"}, {"status", "evidence", "environment", "workerImageId"},
+	} {
+		if err := requirePresence(raw, path...); err != nil {
+			return err
+		}
+	}
 	var obj apiv1alpha1.AgentEvaluation
-	if err := json.Unmarshal(raw, &obj); err != nil {
+	if err := strictjson.Decode(raw, &obj); err != nil {
 		return fmt.Errorf("parse evaluation export: %w", err)
+	}
+	if obj.CreationTimestamp.IsZero() {
+		return errors.New("evaluation export lacks metadata.creationTimestamp")
 	}
 	manifest, err := release.Load(*manifestFile)
 	if err != nil {
@@ -178,6 +211,24 @@ func runVerify(args []string) error {
 	}
 	if status.StartTime == nil || status.CompletionTime == nil || status.CompletionTime.Before(status.StartTime) {
 		return errors.New("accepted evaluation lacks valid start/completion timestamps")
+	}
+	maxRetries := obj.Spec.Execution.MaxRetries
+	if maxRetries < 0 || maxRetries > 5 {
+		return errors.New("evaluation request has out-of-range execution.maxRetries")
+	}
+	if status.Attempt > maxRetries+1 {
+		return fmt.Errorf("accepted attempt %d exceeds configured retry budget %d", status.Attempt, maxRetries)
+	}
+	deadlineSeconds := obj.Spec.Execution.DeadlineSeconds
+	if deadlineSeconds == 0 {
+		deadlineSeconds = controller.DefaultEvaluationDeadlineSeconds
+	}
+	if deadlineSeconds < 1 || deadlineSeconds > 3600 {
+		return errors.New("evaluation request has out-of-range execution.deadlineSeconds")
+	}
+	deadline := obj.CreationTimestamp.Time.Add(time.Duration(deadlineSeconds) * time.Second)
+	if status.StartTime.Time.Before(obj.CreationTimestamp.Time) || status.CompletionTime.Time.After(deadline) {
+		return errors.New("accepted evaluation timestamps fall outside its lifecycle deadline")
 	}
 	if status.Evidence == nil {
 		return errors.New("accepted evaluation has no evidence")
@@ -264,14 +315,12 @@ func runVerify(args []string) error {
 	if err != nil {
 		return err
 	}
-	if obj.Spec.Policy != (apiv1alpha1.PolicySpec{}) {
-		resolvedRequestPolicy, err := policy.Resolve(obj.Spec.Policy)
-		if err != nil {
-			return fmt.Errorf("request policy is invalid: %w", err)
-		}
-		if resolvedRequestPolicy != expectedPolicy {
-			return errors.New("exported request policy does not match expected policy")
-		}
+	resolvedRequestPolicy, err := policy.Resolve(obj.Spec.Policy)
+	if err != nil {
+		return fmt.Errorf("request policy is invalid: %w", err)
+	}
+	if resolvedRequestPolicy != expectedPolicy {
+		return errors.New("resolved exported request policy (including defaults) does not match expected policy")
 	}
 	canonicalPolicyDigest := policy.Digest(expectedPolicy)
 	if *expectedPolicyDigest != "" && *expectedPolicyDigest != canonicalPolicyDigest {
@@ -297,6 +346,9 @@ func runVerify(args []string) error {
 	if ev.ExecutionID != status.ExecutionID || ev.ExecutionID != expectedExecID {
 		return fmt.Errorf("evidence executionId %q does not match status or deterministic identity %q", ev.ExecutionID, expectedExecID)
 	}
+	if ev.JobUID != status.JobUID {
+		return fmt.Errorf("evidence jobUid %q does not match status jobUid %q", ev.JobUID, status.JobUID)
+	}
 
 	started, err := time.Parse(time.RFC3339Nano, ev.StartedAt)
 	if err != nil {
@@ -305,6 +357,10 @@ func runVerify(args []string) error {
 	completed, err := time.Parse(time.RFC3339Nano, ev.CompletedAt)
 	if err != nil || completed.Before(started) {
 		return errors.New("invalid evidence timestamps")
+	}
+	if started.Before(obj.CreationTimestamp.Time.Add(-time.Second)) || completed.After(deadline.Add(time.Second)) ||
+		status.StartTime.Time.After(started.Add(time.Second)) || status.CompletionTime.Time.Add(time.Second).Before(completed) {
+		return errors.New("evidence or status timestamps are inconsistent with the evaluation lifecycle window")
 	}
 	duration := completed.Sub(started)
 
@@ -329,5 +385,29 @@ func runVerify(args []string) error {
 
 	fmt.Printf("PROMOTE candidate=%s candidateDigest=%s suiteDigest=%s policyDigest=%s evidenceDigest=%s\n",
 		*candidateID, candidateDigest, canonicalSuiteDigest, canonicalPolicyDigest, ev.Digest)
+	return nil
+}
+
+// requirePresence rejects absent or null JSON fields, including zero-valued
+// numbers that typed unmarshalling cannot distinguish from omitted fields.
+func requirePresence(raw []byte, path ...string) error {
+	var root any
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&root); err != nil {
+		return fmt.Errorf("parse evaluation JSON for presence checks: %w", err)
+	}
+	cur := root
+	for _, key := range path {
+		obj, ok := cur.(map[string]any)
+		if !ok {
+			return fmt.Errorf("evaluation export lacks object for required field %s", strings.Join(path, "."))
+		}
+		next, exists := obj[key]
+		if !exists || next == nil {
+			return fmt.Errorf("evaluation export lacks required field %s", strings.Join(path, "."))
+		}
+		cur = next
+	}
 	return nil
 }

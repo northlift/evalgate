@@ -63,10 +63,14 @@ def inspect_saved_image(archive_path: Path | str, image_id: str) -> dict[str, An
 
     # A containerd-backed Docker may report the manifest or index digest as
     # `docker image inspect .Id`, while the saved manifest records the config
-    # digest. Match the runtime identity first, otherwise resolve the single
-    # image manifest in a single-platform saved archive and publish both IDs.
-    matching = [item for item in image_manifests if image_id in (item[1], item[0]) or image_id in item[2]]
-    candidates = matching or image_manifests
+    # digest. The runtime-reported identity must match a descriptor in this
+    # archive; never resolve an unrelated archive by sole-manifest fallback.
+    candidates = [
+        item for item in image_manifests
+        if image_id in (item[1], item[0]) or image_id in item[2]
+    ]
+    if not candidates:
+        raise ValueError(f"{archive_path}: Docker-reported image ID {image_id} matches no archive descriptor")
     unique: dict[tuple[str, str], list[str]] = {}
     for manifest_digest, config_digest, nested in candidates:
         key = (manifest_digest, config_digest)

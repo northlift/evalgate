@@ -61,8 +61,14 @@ WORK="$(mktemp -d "${TMPDIR:-/tmp}/evalgate-release-verify.XXXXXX")"
 RESULTS_TSV="$WORK/checks.tsv"
 : > "$RESULTS_TSV"
 cleanup() {
-  "$ROOT/scripts/kind-down.sh" >/dev/null 2>&1 || true
+  local rc=$?
+  set +e
+  if ! "$ROOT/scripts/kind-down.sh"; then
+    echo "failed to remove disposable Kind cluster during cleanup" >&2
+    rc=1
+  fi
   rm -rf "$WORK"
+  exit "$rc"
 }
 trap cleanup EXIT
 
@@ -72,8 +78,9 @@ record_check() {
   echo "PASS $id: $detail"
 }
 
-"$ROOT/scripts/kind-down.sh" >/dev/null 2>&1 || true
+"$ROOT/scripts/kind-down.sh"
 "$ROOT/scripts/kind-up.sh"
+python3 "$ROOT/scripts/scan-release-artifacts.py" "$RELEASE_DIR"
 
 CHART_FILE="$RELEASE_DIR/evalgate-$VERSION.tgz"
 MANAGER_TAR="$RELEASE_DIR/evalgate-manager-$VERSION.tar"

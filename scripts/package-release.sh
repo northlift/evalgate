@@ -8,6 +8,14 @@ export ROOT
 : "${VERSION:?set VERSION to the chart version without a leading v, for example 0.1.0}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION must be semver x.y.z" >&2; exit 2; }
 RELEASE_DIR="${RELEASE_DIR:-$ROOT/dist/release}"
+real_release_dir="$(realpath -m -- "$RELEASE_DIR")"
+real_dist_dir="$(realpath -m -- "$ROOT/dist")"
+[[ "$real_release_dir" == "$real_dist_dir/"* && "$real_release_dir" != "$real_dist_dir" ]] || {
+  echo "RELEASE_DIR must resolve to a subdirectory of $ROOT/dist: $RELEASE_DIR" >&2
+  exit 2
+}
+[[ ! -L "$RELEASE_DIR" ]] || { echo "RELEASE_DIR must not be a symlink: $RELEASE_DIR" >&2; exit 2; }
+RELEASE_DIR="$real_release_dir"
 E2E_SUMMARY="${E2E_SUMMARY:-$ROOT/dist/e2e-evidence/e2e-summary.json}"
 RELEASE_NOTES="$ROOT/docs/release-notes-v${VERSION}.md"
 
@@ -47,9 +55,8 @@ cp "$RELEASE_NOTES" "$RELEASE_DIR/RELEASE_NOTES.md"
 cp "$E2E_SUMMARY" "$RELEASE_DIR/e2e-summary.json"
 E2E_DIR="$(dirname "$E2E_SUMMARY")"
 for export_name in accepted-known-good.json rejected-behavioral-regression.json inconclusive-missing-evidence.json; do
-  if [[ -f "$E2E_DIR/$export_name" ]]; then
-    cp "$E2E_DIR/$export_name" "$RELEASE_DIR/$export_name"
-  fi
+  [[ -s "$E2E_DIR/$export_name" ]] || { echo "missing required e2e export $E2E_DIR/$export_name" >&2; exit 2; }
+  cp "$E2E_DIR/$export_name" "$RELEASE_DIR/$export_name"
 done
 
 helm package "$ROOT/charts/evalgate" --destination "$RELEASE_DIR" >/dev/null
@@ -102,15 +109,13 @@ def digest(name: str) -> str:
 
 
 chart = f"evalgate-{version}.tgz"
-e2e_exports = sorted(
-    name
-    for name in (
-        "accepted-known-good.json",
-        "rejected-behavioral-regression.json",
-        "inconclusive-missing-evidence.json",
-    )
-    if (release_dir / name).is_file()
-)
+e2e_exports = [
+    "accepted-known-good.json",
+    "rejected-behavioral-regression.json",
+    "inconclusive-missing-evidence.json",
+]
+for export_name in e2e_exports:
+    assert (release_dir / export_name).is_file(), f"required e2e export missing: {export_name}"
 manifest = {
     "schema": "evalgate.release-manifest/v1",
     "product": "EvalGate",
@@ -155,20 +160,11 @@ manifest = {
 (release_dir / "release-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 PY
 
-# Release metadata must not leak workstation paths or private infrastructure.
-for metadata in "$RELEASE_DIR/release-manifest.json" "$RELEASE_DIR/e2e-summary.json" "$RELEASE_DIR/RELEASE_NOTES.md" \
-    "$RELEASE_DIR/accepted-known-good.json" "$RELEASE_DIR/rejected-behavioral-regression.json" "$RELEASE_DIR/inconclusive-missing-evidence.json"; do
-  [[ -f "$metadata" ]] || continue
-  if grep -InE '/home/[A-Za-z0-9_.-]+|/Users/[A-Za-z0-9_.-]+' "$metadata"; then
-    echo "absolute user path found in release metadata" >&2
-    exit 1
-  fi
-done
-
 rm -f "$RELEASE_DIR/SHA256SUMS"
 (
   cd "$RELEASE_DIR"
   LC_ALL=C sha256sum $(LC_ALL=C ls -1 | LC_ALL=C sort) > SHA256SUMS
 )
+python3 "$ROOT/scripts/scan-release-artifacts.py" "$RELEASE_DIR"
 echo "release bundle created at $RELEASE_DIR for revision $REVISION"
 (cd "$RELEASE_DIR" && cat SHA256SUMS)

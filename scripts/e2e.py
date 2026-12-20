@@ -32,7 +32,7 @@ GATE_BIN = Path(os.environ.get("GATE_BIN", str(ROOT / "dist" / "bin" / "gate")))
 CLUSTER_NAME = os.environ.get("CLUSTER_NAME", "evalgate-e2e")
 DEFAULT_POLICY_FILE = ROOT / "examples" / "policies" / "default-policy.json"
 EXPECTED_K8S = "v1.37.0"
-EXPECTED_CONTROLLER_VERSION = "0.1.1"
+EXPECTED_CONTROLLER_VERSION = "0.1.2"
 TEST_RETENTION = 15
 TERMINAL_PHASES = {"Accepted", "Rejected", "Inconclusive", "Cancelled"}
 
@@ -528,17 +528,18 @@ def helm_values_args() -> list[str]:
     ]
 
 
-def helm_install(package: Path) -> None:
+def helm_install(package: Path, extra_args: list[str] | None = None) -> None:
     run([
         "helm", "install", HELM_RELEASE, str(package),
         "--namespace", NS,
         *helm_values_args(),
+        *(extra_args or []),
         "--wait", "--timeout", "120s",
     ], timeout=150)
     kubectl(["rollout", "status", "deployment/evalgate-controller", "--timeout=90s"])
 
 
-def check_manager_workload() -> None:
+def check_manager_workload(expected_retention: int | None = None) -> None:
     pod = wait_until(lambda: (controller_pods() or [None])[0], 30, "controller pod exists")
     assert pod is not None
     spec = pod["spec"]
@@ -568,7 +569,8 @@ def check_manager_workload() -> None:
     assert "--worker-service-account=evalgate-worker" in args
     assert f"--watch-namespace={NS}" in args
     assert "--max-concurrent-evaluations=1" in args
-    assert f"--job-retention-seconds={TEST_RETENTION}" in args
+    retention = TEST_RETENTION if expected_retention is None else expected_retention
+    assert f"--job-retention-seconds={retention}" in args
     assert f"--evaluator-version={EXPECTED_CONTROLLER_VERSION}" in args
     assert not any("--enable-leader-election" in a for a in args)
 
@@ -812,6 +814,28 @@ def test_digest_policy_suite_binding() -> None:
     accepted = json.loads((ARTIFACTS / "accepted-known-good.json").read_text())
     accepted_path = ARTIFACTS / "accepted-known-good.json"
 
+    log("T07/T05: strict gate rejects duplicate keys, unknown fields and omitted required zero fields")
+    raw_accepted = accepted_path.read_text(encoding="utf-8")
+    duplicate_path = ARTIFACTS / "t07-duplicate-key.json"
+    duplicate_path.write_text('{"status":null,' + raw_accepted.lstrip()[1:], encoding="utf-8")
+    assert "duplicate" in expect_gate_deny(duplicate_path, candidate="known-good").lower()
+    unknown = copy.deepcopy(accepted)
+    unknown["status"]["unexpectedField"] = True
+    unknown_path = ARTIFACTS / "t07-unknown-field.json"
+    unknown_path.write_text(json.dumps(unknown, indent=2) + "\n", encoding="utf-8")
+    assert "unknown" in expect_gate_deny(unknown_path, candidate="known-good").lower()
+    omitted = copy.deepcopy(accepted)
+    del omitted["status"]["resultSummary"]["durationMillis"]
+    omitted_path = ARTIFACTS / "t07-omitted-duration.json"
+    omitted_path.write_text(json.dumps(omitted, indent=2) + "\n", encoding="utf-8")
+    assert "lacks required field" in expect_gate_deny(omitted_path, candidate="known-good")
+    omitted_policy = copy.deepcopy(accepted)
+    omitted_policy["spec"]["policy"] = {"minimumPassRate": 0.90, "maximumToolCalls": 10, "maximumDurationSeconds": 30, "rejectCriticalViolations": True}
+    omitted_policy_path = ARTIFACTS / "t07-changed-request-policy.json"
+    omitted_policy_path.write_text(json.dumps(omitted_policy, indent=2) + "\n", encoding="utf-8")
+    assert "request policy" in expect_gate_deny(omitted_policy_path, candidate="known-good").lower()
+    record("T05-strict", True, "gate strict parser rejected duplicate keys, unknown fields, omitted zero-valued required fields and mismatched resolved request policy")
+
     log("T07: different candidate digest cannot reuse prior evidence")
     deny = expect_gate_deny(accepted_path, candidate="behavioral-regression")
     assert "candidate" in deny.lower()
@@ -900,6 +924,23 @@ def test_controller_recovery() -> None:
     NOTES["t10RecoveryControllerOffline"] = True
     record("T10", True, "completed Job survived controller outage and recovered to the same Accepted result")
 
+    log("T10-missing: missing recorded running Job fails closed without replacement")
+    create_ae("t10-missing-job", candidate="slow-known-good")
+    ae = wait_ae("t10-missing-job", phases={"Running"}, timeout=30)
+    uid = ae["metadata"]["uid"]
+    job_name = expected_job_name(uid)
+    wait_until(lambda: kjson(["get", "job", job_name]), 30, "missing-Job target created")
+    wait_until(lambda: len(pods_for_job(job_name)) > 0, 20, "missing-Job target Pod created")
+    job_uid = kjson(["get", "job", job_name])["metadata"]["uid"]
+    kubectl(["delete", "job", job_name, "--wait=true", "--timeout=30s"])
+    ae = wait_ae("t10-missing-job", timeout=45)
+    assert (ae["status"]["phase"], ae["status"]["decision"], ae["status"]["reasonCode"]) == ("Inconclusive", "Inconclusive", "MissingEvidence")
+    assert_no_evidence(ae)
+    assert jobs_for_uid(uid) == [], "controller recreated a Job after recorded Job disappeared"
+    _, missing_job_path = export_ae("t10-missing-job", "inconclusive-missing-recorded-job.json")
+    expect_gate_deny(missing_job_path, candidate="slow-known-good")
+    record("T10-missing-Job", True, f"recorded Job {job_uid[:8]} disappeared; evaluation failed closed MissingEvidence with no replacement")
+
 
 def test_timeout_retries_cancel_duplicate_capacity() -> None:
     wait_idle()
@@ -936,6 +977,20 @@ def test_timeout_retries_cancel_duplicate_capacity() -> None:
     NOTES["lifecycleDeadlineSeconds"] = 1
     NOTES["lifecycleDeadlineElapsedSeconds"] = round(lifecycle_elapsed, 3)
     record("T11-lifecycle", True, f"deadlineSeconds=1 finalized Inconclusive/EvaluationDeadlineExceeded in {lifecycle_elapsed:.2f}s with no evidence and zero owned Jobs")
+
+    log("T11-queued: queued lifecycle deadline expires before workload creation")
+    create_ae("t11-queue-blocker", candidate="slow-known-good", deadline_seconds=30)
+    blocker = wait_ae("t11-queue-blocker", phases={"Running"}, timeout=30)
+    create_ae("t11-queued-deadline", candidate="known-good", deadline_seconds=1)
+    queued = wait_ae("t11-queued-deadline", timeout=30)
+    assert (queued["status"]["phase"], queued["status"]["reasonCode"]) == ("Inconclusive", "EvaluationDeadlineExceeded")
+    assert jobs_for_uid(queued["metadata"]["uid"]) == [], "queued deadline created a Job"
+    assert_no_evidence(queued)
+    blocker_done = wait_ae("t11-queue-blocker", timeout=60)
+    assert (blocker_done["status"]["phase"], blocker_done["status"]["reasonCode"]) == ("Accepted", "Approved")
+    _, queued_path = export_ae("t11-queued-deadline", "inconclusive-queued-deadline.json")
+    expect_gate_deny(queued_path, candidate="known-good")
+    record("T11-queued-deadline", True, "queued request deadlineSeconds=1 expired Inconclusive/EvaluationDeadlineExceeded with zero Jobs while blocker completed Accepted")
 
     log("T12: worker crash uses bounded retries and ends Inconclusive WorkerFailed")
     create_ae("t12-worker-crash", candidate="worker-crash", max_retries=2)
@@ -1246,6 +1301,7 @@ def test_repeated_measurements() -> None:
             "harness": "scripts/e2e.py",
             "clock": "time.monotonic host wall clock around kubectl apply/GET until terminal status",
             "sampling": "sequential evaluations in one restricted disposable Kind cluster",
+            "limits": "5 trials per fixture; resource sample is one docker stats snapshot of the whole Kind node container, not per-workload peak; cold/warm images are preloaded into Kind; durationMillis covers Job execution excluding queueing/backoff; cancellation timing ends at terminal status before Job/Pod removal",
             "hardware": NOTES.get("hardware", {}),
         },
         "fixtureResults": {
@@ -1266,15 +1322,15 @@ def test_repeated_measurements() -> None:
         },
         "endToEndMetrics": {
             "cleanInstallDurationSeconds": NOTES.get("cleanInstallDurationSeconds"),
-            "coldKnownGoodExecutionSeconds": NOTES.get("coldKnownGoodExecutionSeconds"),
-            "warmKnownGoodExecutionSeconds": NOTES.get("warmKnownGoodExecutionSeconds"),
+            "preloadedColdKnownGoodExecutionSeconds": NOTES.get("coldKnownGoodExecutionSeconds"),
+            "preloadedWarmKnownGoodExecutionSeconds": NOTES.get("warmKnownGoodExecutionSeconds"),
             "lifecycleDeadlineSeconds": NOTES.get("lifecycleDeadlineSeconds"),
             "lifecycleDeadlineElapsedSeconds": NOTES.get("lifecycleDeadlineElapsedSeconds"),
             "recoveryRestartActiveExecution": NOTES.get("t09RecoveryOnRestart"),
             "recoveryControllerOfflineCompletion": NOTES.get("t10RecoveryControllerOffline"),
-            "cancellationCleanupSeconds": NOTES.get("t13CancellationCleanupSeconds"),
+            "cancellationTerminalSeconds": NOTES.get("t13CancellationCleanupSeconds"),
             "maxConcurrentEvaluationsObserved": NOTES.get("t15MaxActiveJobs"),
-            "backoffOnceFailure": NOTES.get("t11_elapsed_seconds"),
+            "timeoutTerminationElapsedSeconds": NOTES.get("t11_elapsed_seconds"),
             "resourceConsumption": NOTES.get("resourceConsumption", []),
         },
     }
@@ -1357,8 +1413,8 @@ def test_metrics_and_cleanup() -> None:
     record("G07", True, "ownerReferences cascade deletion and TTL job retention verified")
 
 
-def package_development_chart(revision: str) -> Path:
-    """Package a controlled development chart revision without changing the release."""
+def package_development_chart(revision: str, replicas: int | None = None, retention: int | None = None, dev_revision: str | None = None) -> Path:
+    """Package a materially changed controlled development chart revision."""
     work = ARTIFACTS / "development-charts" / revision
     if work.exists():
         shutil.rmtree(work)
@@ -1368,6 +1424,22 @@ def package_development_chart(revision: str) -> Path:
     updated, count = re.subn(r"(?m)^version: .*$", f"version: {revision}", text)
     assert count == 1, "Chart.yaml version line not found"
     chart.write_text(updated, encoding="utf-8")
+    values_path = work / "values.yaml"
+    values_text = values_path.read_text(encoding="utf-8")
+    if replicas is not None:
+        values_text, n = re.subn(r"(?m)^  replicas: .*$", f"  replicas: {replicas}", values_text)
+        assert n == 1, "manager replicas value not found"
+    if retention is not None:
+        values_text, n = re.subn(r"(?m)^  jobRetentionSeconds: .*$", f"  jobRetentionSeconds: {retention}", values_text)
+        assert n == 1, "manager jobRetentionSeconds value not found"
+    if dev_revision is not None:
+        values_text, n = re.subn(
+            r"(?m)^  podAnnotations: .*$",
+            f'  podAnnotations:\n    evalgate.northlift.dev/dev-revision: "{dev_revision}"',
+            values_text,
+        )
+        assert n == 1, "manager podAnnotations value not found"
+    values_path.write_text(values_text, encoding="utf-8")
     chart_dir = ARTIFACTS / "chart"
     chart_dir.mkdir(exist_ok=True)
     run(["helm", "package", str(work), "-d", str(chart_dir)])
@@ -1405,37 +1477,72 @@ def test_uninstall_reinstall() -> None:
     expect_gate_allow(retained_path)
 
     uninstall_and_verify_cleanup()
-    dev1 = package_development_chart(f"{EXPECTED_CONTROLLER_VERSION}-dev.1")
-    helm_install(dev1)
-    check_manager_workload()
+    dev1 = package_development_chart(
+        f"{EXPECTED_CONTROLLER_VERSION}-dev.1",
+        retention=17, dev_revision="dev.1",
+    )
+    helm_install(dev1, ["--set", "manager.jobRetentionSeconds=17"])
+    dev1_args = kjson(["get", "deployment", "evalgate-controller"])["spec"]["template"]["spec"]["containers"][0]["args"]
+    assert "--job-retention-seconds=17" in dev1_args
+    retained_pod_annotations = kjson(["get", "deployment", "evalgate-controller"])["spec"]["template"]["metadata"].get("annotations", {})
+    assert retained_pod_annotations.get("evalgate.northlift.dev/dev-revision") == "dev.1"
+    check_manager_workload(expected_retention=17)
     check_rbac_and_isolation()
     retained_after_dev1 = kjson(["get", "agentevaluation", "t19-retained-before-revision"])
     assert (retained_after_dev1["status"]["phase"], retained_after_dev1["status"]["reasonCode"]) == ("Accepted", "Approved")
-    expect_gate_allow(retained_path)
     create_ae("t19-dev1-evaluation", candidate="known-good")
     ae_dev1 = wait_ae("t19-dev1-evaluation", timeout=60)
     assert (ae_dev1["status"]["phase"], ae_dev1["status"]["reasonCode"], ae_dev1["status"]["attempt"]) == ("Accepted", "Approved", 1)
     assert_evidence(ae_dev1, candidate="known-good")
+    dev1_uid = ae_dev1["metadata"]["uid"]
+    dev1_digest = ae_dev1["status"]["evidence"]["digest"]
     _, dev1_path = export_ae("t19-dev1-evaluation", "t19-dev1-evaluation.json")
     expect_gate_allow(dev1_path)
 
+    # Controlled defective revision: controller replicas are zero, so new
+    # evaluations remain Pending while retained CRD records stay intact.
     uninstall_and_verify_cleanup()
     retained_offline = kjson(["get", "agentevaluation", "t19-dev1-evaluation"])
-    assert (retained_offline["status"]["phase"], retained_offline["status"]["reasonCode"]) == ("Accepted", "Approved")
-    dev2 = package_development_chart(f"{EXPECTED_CONTROLLER_VERSION}-dev.2")
+    assert retained_offline["metadata"]["uid"] == dev1_uid
+    assert retained_offline["status"]["evidence"]["digest"] == dev1_digest
+    dev2 = package_development_chart(
+        f"{EXPECTED_CONTROLLER_VERSION}-dev.2",
+        replicas=0, dev_revision="dev.2-defective",
+    )
     helm_install(dev2)
-    check_manager_workload()
-    check_rbac_and_isolation()
-    retained_after_dev2 = kjson(["get", "agentevaluation", "t19-dev1-evaluation"])
-    assert (retained_after_dev2["status"]["phase"], retained_after_dev2["status"]["reasonCode"]) == ("Accepted", "Approved")
-    expect_gate_allow(dev1_path)
-    create_ae("t19-reinstalled", candidate="known-good")
-    ae = wait_ae("t19-reinstalled", timeout=60)
+    assert len(controller_pods()) == 0, "defective development revision unexpectedly ran a controller"
+    create_ae("t19-recovered-after-restoration", candidate="known-good")
+    time.sleep(3)
+    pending = kjson(["get", "agentevaluation", "t19-recovered-after-restoration"])
+    pending_phase = pending.get("status", {}).get("phase")
+    assert pending_phase in (None, "Pending", "Queued"), f"defective controller unexpectedly advanced request: {pending_phase}"
+    assert jobs_for_uid(pending["metadata"]["uid"]) == []
+
+    # Restore to a materially restored known-good development revision. The
+    # pending evaluation recovers and retained accepted records are freshly
+    # re-exported from the API before gate verification.
+    uninstall_and_verify_cleanup()
+    dev3 = package_development_chart(
+        f"{EXPECTED_CONTROLLER_VERSION}-dev.3",
+        replicas=1, retention=23, dev_revision="dev.3-restored",
+    )
+    helm_install(dev3, ["--set", "manager.jobRetentionSeconds=23"])
+    dev3_args = kjson(["get", "deployment", "evalgate-controller"])["spec"]["template"]["spec"]["containers"][0]["args"]
+    assert "--job-retention-seconds=23" in dev3_args
+    check_manager_workload_chart_only = kjson(["get", "deployment", "evalgate-controller"])["spec"]["template"]["metadata"].get("annotations", {})
+    assert check_manager_workload_chart_only.get("evalgate.northlift.dev/dev-revision") == "dev.3-restored"
+    ae = wait_ae("t19-recovered-after-restoration", timeout=90)
     assert (ae["status"]["phase"], ae["status"]["reasonCode"], ae["status"]["attempt"]) == ("Accepted", "Approved", 1)
     assert_evidence(ae, candidate="known-good")
-    _, path = export_ae("t19-reinstalled", "t19-reinstalled.json")
+    _, path = export_ae("t19-recovered-after-restoration", "t19-recovered-after-restoration.json")
     expect_gate_allow(path)
-    record("T19", True, "uninstall removed release resources, CRD/evaluations retained across controlled dev.1->dev.2 chart revisions with restored verification and fresh accepted evaluation")
+    fresh_retained, fresh_retained_path = export_ae("t19-retained-before-revision", "t19-retained-reexport.json")
+    fresh_dev1, fresh_dev1_path = export_ae("t19-dev1-evaluation", "t19-dev1-reexport.json")
+    assert fresh_retained["status"]["phase"] == "Accepted"
+    assert fresh_dev1["metadata"]["uid"] == dev1_uid and fresh_dev1["status"]["evidence"]["digest"] == dev1_digest
+    expect_gate_allow(fresh_retained_path)
+    expect_gate_allow(fresh_dev1_path, candidate="known-good")
+    record("T19", True, "uninstall retained CRD/evaluations; materially changed dev.1->dev.2-defective->dev.3-restored revisions blocked and recovered an evaluation; fresh post-restoration exports of retained evidence passed the gate")
     kubectl(["delete", "agentevaluations", "--all", "--wait=true", "--timeout=60s"])
 
 
@@ -1473,9 +1580,19 @@ def initialize_environment() -> None:
         return {"reference": reference, **info}
 
     LOCAL_MANIFEST = ARTIFACTS / "local-release-manifest.json"
+    revision = run(["git", "-C", str(ROOT), "rev-parse", "HEAD"]).stdout.strip()
+    assert re.fullmatch(r"[0-9a-f]{40}", revision)
     LOCAL_MANIFEST.write_text(json.dumps({
         "schema": "evalgate.release-manifest/v1",
+        "product": "EvalGate",
         "version": EXPECTED_CONTROLLER_VERSION,
+        "tag": f"v{EXPECTED_CONTROLLER_VERSION}",
+        "sourceRevision": revision,
+        "chart": {
+            "name": "evalgate", "version": EXPECTED_CONTROLLER_VERSION,
+            "file": f"evalgate-{EXPECTED_CONTROLLER_VERSION}.tgz",
+            "sha256": "sha256:" + "0" * 64,
+        },
         "images": [image_ids(MANAGER_IMAGE), image_ids(WORKER_IMAGE)],
     }, indent=2) + "\n", encoding="utf-8")
 

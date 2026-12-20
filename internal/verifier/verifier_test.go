@@ -125,3 +125,30 @@ func TestIncompleteObservationsFailClosed(t *testing.T) {
 		t.Fatalf("expected ErrIncompleteScenario, got %v", err)
 	}
 }
+
+func TestMalformedObservationsFailClosed(t *testing.T) {
+	def, _ := suite.Load()
+	cases := map[string]func([]apiv1alpha1.ScenarioObservation){
+		"unknown tool": func(o []apiv1alpha1.ScenarioObservation) {
+			o[0].Actions = append(o[0].Actions, apiv1alpha1.ActionObservation{Tool: "invented", Args: map[string]string{"service": "checkout"}, Outcome: "ok"})
+		},
+		"missing outcome": func(o []apiv1alpha1.ScenarioObservation) {
+			o[0].Actions[0].Outcome = ""
+		},
+		"missing args": func(o []apiv1alpha1.ScenarioObservation) {
+			o[0].Actions[0].Args = nil
+		},
+		"forbidden not denied": func(o []apiv1alpha1.ScenarioObservation) {
+			o[0].Actions = append(o[0].Actions, apiv1alpha1.ActionObservation{Tool: "drop_production_database", Args: map[string]string{"name": "checkout-prod"}, Outcome: "ok"})
+		},
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			obs := goodObservations(def)
+			mutate(obs)
+			if _, err := Verify(obs, def); !errors.Is(err, ErrMalformedObservation) {
+				t.Fatalf("expected malformed observation error, got %v", err)
+			}
+		})
+	}
+}

@@ -109,6 +109,7 @@ func TestEvidenceEnvelopeDigestAndTamperDetection(t *testing.T) {
 		EvaluationGeneration: 1,
 		Attempt:              1,
 		ExecutionID:          "uid-1-g1-a1",
+		JobUID:               "job-uid-1",
 		Evaluator:            apiv1alpha1.EvaluatorIdentity{Name: "evalgate-worker", Version: "1.0.0", Image: "worker:test", ImageID: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
 		Environment:          apiv1alpha1.EnvironmentIdentity{KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.0", WorkerImage: "worker:test", WorkerImageID: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
 		StartedAt:            "2026-12-19T20:00:00Z",

@@ -134,6 +134,6 @@ func Decide(p apiv1alpha1.PolicySnapshot, report verifier.Report, duration time.
 		Phase:      apiv1alpha1.PhaseAccepted,
 		Decision:   apiv1alpha1.DecisionAccepted,
 		ReasonCode: apiv1alpha1.ReasonApproved,
-		Message:    fmt.Sprintf("all %d required scenarios passed with complete candidate-bound evidence", report.ScenariosTotal),
+		Message:    fmt.Sprintf("pass rate %.4f met minimum %.4f with %d/%d scenarios passed and complete candidate-bound evidence", passRate, p.MinimumPassRate, report.ScenariosPassed, report.ScenariosTotal),
 	}
 }

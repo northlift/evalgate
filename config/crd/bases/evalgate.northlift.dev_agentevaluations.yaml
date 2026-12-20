@@ -303,6 +303,8 @@ spec:
                     type: object
                   executionId:
                     type: string
+                  jobUid:
+                    type: string
                   policy:
                     description: PolicySnapshot is the resolved, canonical policy
                       stored in evidence.
@@ -399,6 +401,7 @@ spec:
                 - evaluationUid
                 - evaluator
                 - executionId
+                - jobUid
                 - policy
                 - policyDigest
                 - scenarios

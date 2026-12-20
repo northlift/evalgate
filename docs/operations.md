@@ -20,13 +20,13 @@ Summary:
 ```sh
 sha256sum -c SHA256SUMS
 export KUBECONFIG="$PWD/evalgate-demo.kubeconfig"
-docker load -i evalgate-manager-0.1.1.tar
-docker load -i evalgate-worker-0.1.1.tar
-kind load docker-image evalgate-manager:0.1.1 --name evalgate-demo
-kind load docker-image evalgate-worker:0.1.1 --name evalgate-demo
+docker load -i evalgate-manager-0.1.2.tar
+docker load -i evalgate-worker-0.1.2.tar
+kind load docker-image evalgate-manager:0.1.2 --name evalgate-demo
+kind load docker-image evalgate-worker:0.1.2 --name evalgate-demo
 kubectl --kubeconfig "$KUBECONFIG" create namespace evalgate-system
 kubectl --kubeconfig "$KUBECONFIG" label namespace evalgate-system pod-security.kubernetes.io/enforce=restricted --overwrite
-helm --kubeconfig "$KUBECONFIG" install evalgate evalgate-0.1.1.tgz --namespace evalgate-system --wait
+helm --kubeconfig "$KUBECONFIG" install evalgate evalgate-0.1.2.tgz --namespace evalgate-system --wait
 ```
 
 On a non-Kind cluster, publish the two images to a registry and override
@@ -37,7 +37,7 @@ image's `imageId` reported by Docker, optional `configDigest`,
 against those archive-derived immutable identities. Load release archives with
 `docker load` followed by `kind load docker-image` as shown above so runtime
 image references retain the released tags. Defaults are `evalgate-manager` and
-`evalgate-worker` with tag equal to `.Chart.AppVersion` (`0.1.1`). The controller
+`evalgate-worker` with tag equal to `.Chart.AppVersion` (`0.1.2`). The controller
 receives `worker.image.pullPolicy` through `--worker-image-pull-policy` and
 applies it to every execution Job; valid values are `Always`, `IfNotPresent`
 (default) and `Never`.
@@ -49,7 +49,7 @@ applies it to every execution Job; valid values are `Always`, `IfNotPresent`
 | `manager.replicas` | `1` | Controller replicas; the chart uses `Recreate`. Keep 1 with leader election disabled |
 | `manager.maxConcurrentEvaluations` | `1` | Maximum active execution Jobs in the namespace |
 | `manager.jobRetentionSeconds` | `300` | Job `ttlSecondsAfterFinished`; set lower for demos (`15` in E2E) |
-| `manager.evaluatorVersion` | `0.1.1` | Recorded in evidence |
+| `manager.evaluatorVersion` | `0.1.2` | Recorded in evidence |
 | `worker.image.pullPolicy` | `IfNotPresent` | Pull policy applied to execution Job worker containers |
 | `worker.networkPolicy.enabled` | `true` | Render deny-all NetworkPolicy for execution pods |
 | `serviceMonitor.enabled` | `false` | Optional Prometheus Operator ServiceMonitor |
@@ -139,7 +139,7 @@ an equivalent trusted channel: the digest checks integrity, not file authorship
 | Recorded Running/Verifying Job disappears | Fail closed to `Inconclusive`/`MissingEvidence`; never recreated at same attempt | Recreate a fresh evaluation request; investigate TTL/manual deletion |
 | Retry fails while controller updates status | Incremented attempt is persisted before failed Job deletion; limits re-execution of an ambiguous attempt | Inspect events/logs; do not reuse terminal records |
 | Capacity saturated | New request stays `Queued`/`CapacityReached` and requeues | Wait; raise `manager.maxConcurrentEvaluations` only within node capacity |
-| Cancellation | `spec.execution.cancel: true` deletes owned Jobs and finalizes `Cancelled`/`RequestCancelled` | Remove object or resubmit new evaluation |
+| Cancellation | `spec.cancel: true` deletes owned Jobs and finalizes `Cancelled`/`RequestCancelled` | Remove object or resubmit new evaluation |
 | Controller restart | Deleted/restarted manager reconciles existing Jobs and terminal statuses without duplicating Jobs | Check readiness on `:8081/healthz` and `:8081/readyz` |
 | Version/generation change | Owned Jobs deleted; status reset to `Pending` and new attempt | Re-submit or update spec deliberately |
 
@@ -174,8 +174,8 @@ reinstall, is recorded in the `release-verification.json` release asset and in
 
 ### Restoration between controlled development revisions
 
-For v0.1.1 there is no previously published production version to be
-compatible with (the defective v0.1.0 package was withdrawn). The supported
+For v0.1.2 there is no previously published production version to be
+compatible with (the defective v0.1.0 package was withdrawn and v0.1.2 was superseded after a PARTIAL re-audit). The supported
 first-release restoration procedure is:
 
 1. Complete or cancel active evaluations and export any retained decision you
@@ -191,7 +191,7 @@ first-release restoration procedure is:
    controller and worker path.
 
 The E2E suite executes this between controlled development chart revisions
-`0.1.1-dev.1` and `0.1.1-dev.2`, including retained evidence and fresh
+`0.1.2-dev.1`, defective `0.1.2-dev.2` (controller disabled), and restored `0.1.2-dev.3`, including fresh post-restoration re-exports of retained evidence and a recovered pending evaluation
 acceptance. It does not claim rollback compatibility with a previously
 published production release or automatic CRD schema rollback.
 
@@ -200,7 +200,7 @@ published production release or automatic CRD schema rollback.
 Repository scripts fail closed unless the execution environment is explicit:
 
 - `DOCKER_HOST` must name the project's dedicated rootless Docker socket
-  (`.local/docker.sock`). A missing value, ambient daemon or different endpoint
+  (unix://$ROOT/.local/docker/docker.sock). A missing value, ambient daemon or different endpoint
   is rejected. Hosted CI may set `EVALGATE_ALLOW_EXTERNAL_DOCKER=1` only for its
   ephemeral GitHub-hosted runner daemon.
 - `KUBECONFIG` must resolve to a project-owned file under `.local/`

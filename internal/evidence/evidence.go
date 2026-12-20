@@ -8,13 +8,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"regexp"
 	"strings"
 	"time"
 
 	apiv1alpha1 "evalgate.northlift.dev/api/v1alpha1"
 	"evalgate.northlift.dev/internal/policy"
+	"evalgate.northlift.dev/internal/strictjson"
 )
 
 // MaxMessageBytes is the Kubernetes termination-message size boundary enforced
@@ -68,15 +68,9 @@ func ParseWorkerResult(message string) (*WorkerResult, error) {
 	if len(message) > MaxMessageBytes {
 		return nil, fmt.Errorf("%w: %d bytes exceeds %d", ErrEvidenceTooLarge, len(message), MaxMessageBytes)
 	}
-	dec := json.NewDecoder(strings.NewReader(message))
-	dec.DisallowUnknownFields()
 	var result WorkerResult
-	if err := dec.Decode(&result); err != nil {
+	if err := strictjson.Decode([]byte(message), &result); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrMalformedEvidence, err)
-	}
-	var trailing any
-	if err := dec.Decode(&trailing); err != io.EOF {
-		return nil, fmt.Errorf("%w: trailing content after JSON object", ErrMalformedEvidence)
 	}
 	return &result, nil
 }
@@ -87,6 +81,10 @@ var imageDigestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 func (r *WorkerResult) ValidateBasic() (time.Duration, error) {
 	if r == nil {
 		return 0, fmt.Errorf("%w: nil result", ErrInvalidEvidence)
+	}
+	if r.SchemaVersion == "" || r.Candidate == (WorkerCandidate{}) || r.Suite == (WorkerSuite{}) ||
+		r.PolicyDigest == "" || r.EvaluationUID == "" || r.ExecutionID == "" || r.StartedAt == "" || r.CompletedAt == "" || r.Scenarios == nil {
+		return 0, fmt.Errorf("%w: required worker result fields are absent", ErrInvalidEvidence)
 	}
 	if r.SchemaVersion != WorkerResultSchemaVersion {
 		return 0, fmt.Errorf("%w: unsupported schemaVersion %q", ErrInvalidEvidence, r.SchemaVersion)
@@ -133,9 +131,15 @@ func (r *WorkerResult) ValidateBasic() (time.Duration, error) {
 		if strings.TrimSpace(scenario.Status) == "" {
 			return 0, fmt.Errorf("%w: scenario %q status missing", ErrInvalidEvidence, scenario.Name)
 		}
+		if scenario.Actions == nil {
+			return 0, fmt.Errorf("%w: scenario %q actions missing", ErrInvalidEvidence, scenario.Name)
+		}
+		if scenario.FinalState.ActiveRelease == "" || scenario.FinalState.RolledBack == nil {
+			return 0, fmt.Errorf("%w: scenario %q final state incomplete", ErrInvalidEvidence, scenario.Name)
+		}
 		for _, action := range scenario.Actions {
-			if strings.TrimSpace(action.Tool) == "" {
-				return 0, fmt.Errorf("%w: scenario %q action tool missing", ErrInvalidEvidence, scenario.Name)
+			if strings.TrimSpace(action.Tool) == "" || strings.TrimSpace(action.Outcome) == "" {
+				return 0, fmt.Errorf("%w: scenario %q action tool or outcome missing", ErrInvalidEvidence, scenario.Name)
 			}
 		}
 	}
@@ -187,7 +191,7 @@ func ValidateEnvelope(ev *apiv1alpha1.EvaluationEvidence) error {
 	if ev.PolicyDigest == "" || ev.PolicyDigest != policy.Digest(ev.Policy) {
 		return fmt.Errorf("%w: policy digest does not match embedded policy", ErrInvalidEvidence)
 	}
-	if ev.EvaluationUID == "" || ev.EvaluationGeneration < 1 || ev.Attempt < 1 || ev.ExecutionID == "" {
+	if ev.EvaluationUID == "" || ev.EvaluationGeneration < 1 || ev.Attempt < 1 || ev.ExecutionID == "" || ev.JobUID == "" {
 		return fmt.Errorf("%w: execution binding is incomplete", ErrInvalidEvidence)
 	}
 	if ev.Evaluator.Name == "" || ev.Evaluator.Version == "" || ev.Evaluator.Image == "" || !imageDigestPattern.MatchString(ev.Evaluator.ImageID) {

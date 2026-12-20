@@ -93,6 +93,7 @@ func acceptedExport(t *testing.T) gateFixture {
 		EvaluationGeneration: 1,
 		Attempt:              1,
 		ExecutionID:          execID,
+		JobUID:               "22222222-3333-4444-5555-666666666666",
 		Evaluator: apiv1alpha1.EvaluatorIdentity{
 			Name: "evalgate-worker", Version: testReleaseVersion, Image: testWorkerRef, ImageID: testWorkerID(),
 		},
@@ -125,6 +126,7 @@ func acceptedExport(t *testing.T) gateFixture {
 		TypeMeta: metav1.TypeMeta{APIVersion: "evalgate.northlift.dev/v1alpha1", Kind: "AgentEvaluation"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name: "demo-known-good", UID: uid, Generation: 1,
+			CreationTimestamp: metav1.NewTime(started.Add(-2 * time.Second)),
 		},
 		Spec: apiv1alpha1.AgentEvaluationSpec{
 			Candidate: apiv1alpha1.CandidateSpec{
@@ -159,8 +161,13 @@ func acceptedExport(t *testing.T) gateFixture {
 	}
 	manifestPath := filepath.Join(dir, "release-manifest.json")
 	writeJSON(t, manifestPath, release.Manifest{
-		Schema:  release.ManifestSchemaVersion,
-		Version: testReleaseVersion,
+		Schema:         release.ManifestSchemaVersion,
+		Version:        testReleaseVersion,
+		SourceRevision: strings.Repeat("a", 40),
+		Chart: release.Chart{
+			Name: "evalgate", Version: testReleaseVersion, File: "evalgate-" + testReleaseVersion + ".tgz",
+			SHA256: "sha256:" + strings.Repeat("9", 64),
+		},
 		Images: []release.Image{
 			{Reference: "evalgate-manager:" + testReleaseVersion, ImageID: "sha256:" + strings.Repeat("b", 64)},
 			{Reference: testWorkerRef, ImageID: testWorkerID()},
