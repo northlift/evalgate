@@ -11,7 +11,7 @@ manager:
   replicas: 1
   maxConcurrentEvaluations: 1
   jobRetentionSeconds: 300
-  evaluatorVersion: "0.1.7"
+  evaluatorVersion: "0.1.8"
   metricsPort: 8080
   healthPort: 8081
   resources:

@@ -1,4 +1,4 @@
-# Verification and release gates (v0.1.7)
+# Verification and release gates (v0.1.8)
 
 Every capability claimed for EvalGate is tied to an executable check. Exact
 revision, run IDs and measurements live in GitHub Actions and release assets;
@@ -29,20 +29,22 @@ proof.
    before attaching `post-publication-verification.json` and
    `post-publication-verification-exports.tgz`.
 
-Independent audits of v0.1.0 through v0.1.6 returned PARTIAL. v0.1.4 rejected
+Independent audits of v0.1.0 through v0.1.7 returned PARTIAL. v0.1.4 rejected
 optimized Python (`-O`/`PYTHONOPTIMIZE`) with negative tests, recorded and
 rechecked disposable cluster identity before public cleanup, and removed stale
 local receipts. v0.1.5 made cleanup discovery errors fail closed and the README
 initial download block strict. v0.1.6 made creation/cleanup discovery errors
-fail closed and anchored kubeconfig symlinks to the physical project root. The
-v0.1.7 repair closes the remaining public Docker-selection finding: README
-requires explicit `DOCKER_HOST` before the first Kind call, unsets ambient
-`DOCKER_CONTEXT`, validates `docker info`, records the Docker host with cluster
-identity, rechecks it before Kind operations, and requires the same endpoint in
-cleanup; negative tests cover conflicting `DOCKER_CONTEXT`, missing
-`DOCKER_HOST`, wrong endpoint during cleanup and discovery failure. Prior
-scanner/history/evidence/docs/private-draft repairs remain in place. The tag
-workflow and attached receipts—not this file—are the authoritative evidence.
+fail closed and anchored kubeconfig symlinks to the physical project root.
+v0.1.7 required explicit `DOCKER_HOST` before the first Kind call, cleared
+`DOCKER_CONTEXT`, recorded the Docker host with cluster identity and required
+it in cleanup. v0.1.8 closes the remaining environment-selection findings:
+shared setup and both README lifecycle blocks reject non-Docker
+`KIND_EXPERIMENTAL_PROVIDER` values and explicitly select the Docker provider;
+standalone cleanup repeats Helm API/credential/context/namespace override
+clearing before Helm; extracted-README tests prove conflicting provider and
+Helm overrides cannot reach Kind or Helm calls. Prior scanner/history/evidence/
+docs/private-draft repairs remain in place. The tag workflow and attached
+receipts—not this file—are the authoritative evidence.
 
 ## T01-T20 matrix
 
@@ -79,7 +81,7 @@ The timeout termination elapsed time is recorded as
 
 ## Release gates G01-G12
 
-| Gate | Required reproducible evidence in v0.1.7 |
+| Gate | Required reproducible evidence in v0.1.8 |
 |---|---|
 | G01 | Tag workflow builds/packages exact tested images, verifies release bundle on fresh Kind, publishes, then post-publication job downloads public assets and re-verifies them; README quick start uses `set -euo pipefail`, explicit kubeconfig, recorded cluster context/UID/node ownership before cleanup, non-inverted cluster-name precheck, bounded polling loops with terminal-failure handling; release archives are imported directly with `kind load image-archive` to preserve manifest/index identities |
 | G02 | Synthetic fixtures only; no GPU, paid endpoint, credentials or cloud account; full T01-T20 |

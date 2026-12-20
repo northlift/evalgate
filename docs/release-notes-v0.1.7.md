@@ -1,5 +1,7 @@
 # EvalGate v0.1.7
 
+> **Audit status:** an independent Astra Medium Oracle audit of v0.1.7 returned PARTIAL (T01–T20 and ten gates PASS) with remaining Kind provider-selection and standalone cleanup Helm-override findings. v0.1.7 is superseded by v0.1.8; its published assets were not modified.
+
 v0.1.7 is the bounded public-quickstart repair release following the independent
 Astra Medium Oracle audit of v0.1.6. All T01–T20 functional requirements and ten
 release gates passed; the remaining finding was a Docker endpoint ordering gap
