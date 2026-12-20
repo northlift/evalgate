@@ -2,8 +2,9 @@
 
 > Public project case study. It uses no internal hostnames, addresses, domains,
 > repository identifiers, credentials, private receipts, agent conversations or
-> raw logs. The separate sanitized Northlift delivery-platform case study is a
-> private draft held outside this public repository pending publication approval.
+> raw logs. The separate sanitized Northlift delivery-platform case study is
+> published outside this public repository at
+> [northlift/delivery-platform-case-study](https://github.com/northlift/delivery-platform-case-study).
 
 ## Context and engineering problem
 
