@@ -4,68 +4,14 @@
 [![Release](https://img.shields.io/github/v/release/northlift/evalgate)](https://github.com/northlift/evalgate/releases/latest)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-EvalGate is a Kubernetes-native AI agent evaluation and release-verification
-platform. It binds an exact candidate identity to real execution, independently
-re-verifies behavioral evidence, records a fail-closed `Accepted`, `Rejected`,
-`Inconclusive` or `Cancelled` decision, and blocks promotion when evidence is
-missing, incomplete, tampered with, or bound to a different candidate, suite,
-policy or evaluation.
+EvalGate is a Kubernetes-native reference implementation for AI agent evaluation
+and release gating. A restricted worker runs trusted synthetic scenarios, while
+an independent verifier checks the observed behavior against policy. A
+standalone CLI rechecks the evidence before allowing promotion.
 
-The default demonstration is fully synthetic and deterministic. It needs no
-GPU, paid inference endpoint, external credentials or cloud account, and never
-trusts a verdict reported by the execution worker.
+![EvalGate verification flow: a restricted Python worker runs trusted synthetic scenarios and emits raw observations without a verdict; the Go controller independently verifies behavior and policy and records status plus evidence; a standalone gate rechecks the exported evaluation against the release manifest to PROMOTE or DENY.](docs/assets/evalgate-overview.svg)
 
-> **Scope of v0.1.8:** EvalGate runs trusted, allowlisted synthetic evaluation
-> fixtures. It is not a sandbox for hostile LLM code and does not evaluate
-> arbitrary user-supplied agents. See [Security](docs/security.md) for the
-> precise trust model and limitations. Independent audits of v0.1.1 through
-> v0.1.7 returned PARTIAL; v0.1.8 closes remaining Kind provider and cleanup
-> Helm-override selection gaps while retaining strict evidence, recovery,
-> environment and post-publication checks. An internal read-only conformance
-> check of immutable v0.1.8 found no remaining release-blocking defects. The
-> publicly verifiable evidence is the hosted tag CI run
-> [50622156309](https://github.com/northlift/evalgate/actions/runs/50622156309)
-> and the published `release-verification.json` and
-> `post-publication-verification.json` release assets; this is not a
-> third-party security certification.
-
-## How it works
-
-```mermaid
-flowchart LR
-    CR[AgentEvaluation CR] --> C[EvalGate controller]
-    C -->|creates owned Job| J[Execution Job]
-    J --> W[Python worker]
-    W -->|raw observations, no verdict| E[Termination evidence]
-    C -->|reads and digest-checks| E
-    C --> V[Independent verifier]
-    V --> P[Policy decision]
-    P -->|status + evidence| CR
-    CR --> G[evalgate-gate verify]
-    G -->|PROMOTE / DENY| Release[Release gate]
-```
-
-1. A namespaced `AgentEvaluation` (`evalgate.northlift.dev/v1alpha1`) names an
-   allowlisted candidate, an exact canonical suite digest and optional policy
-   thresholds.
-2. The Go controller validates the request, creates a restricted Kubernetes
-   `Job` with deterministic identity `<uid>-g<generation>-a<attempt>`, and
-   waits for completion.
-3. The Python worker executes the pinned synthetic scenarios and writes only
-   raw tool calls, annotations and final synthetic state to the termination
-   log. It reports no verdict.
-4. The controller hashes and validates the 4096-byte-limited evidence, then
-   independently re-runs the verifier and policy decision. Only complete,
-   correctly bound evidence can produce `Accepted` or a behavioral rejection.
-5. The standalone `evalgate-gate` CLI re-checks an exported `AgentEvaluation`
-   and prints `PROMOTE` with candidate, suite, policy and evidence digests, or
-   exits non-zero with `DENY`. It never trusts status alone.
-
-**Gate trust boundary:** `evalgate-gate verify` proves that an exported object is
-internally consistent, digest-valid and behaviorally/policy accepted; it does
-not authenticate who produced the JSON file. Obtain exports from the
-authenticated Kubernetes API (or an equivalent trusted CI/artifact channel).
-The evidence digest is an integrity checksum, not a signature. `evalgate-gate verify` also requires `--release-manifest` and binds the exported request, stored evidence, Job UID, timestamps/attempt/deadline, observed worker image and immutable image ID to the published release target. It validates the release revision, chart and image inventory in that manifest, but does not discover the manager's live image ID from an exported evaluation; release verification binds the running manager Pod image ID to the manifest separately. An authentic old export for the identical immutable release target cannot be distinguished from a fresh one without an external freshness/UID source; consumers must obtain exports from the intended authenticated API/CI channel.
+**[Quick start](#quick-start-from-the-public-release)** · [Architecture](docs/architecture.md) · [Trust boundary](#trust-boundary) · [Verification](docs/verification.md)
 
 ## Quick start from the public release
 
@@ -254,6 +200,25 @@ If `evalgate-demo.ownership` is missing or the Docker endpoint, context, UID
 or node differs, stop: the files no longer prove ownership of the disposable
 cluster. Never run the cleanup against an unverified Docker daemon or context,
 and never reuse an unrelated cluster.
+
+## Trust boundary
+
+- EvalGate v0.1.8 evaluates trusted, allowlisted synthetic fixtures with no GPU, paid inference endpoint, cloud account, or external credentials. It is not a sandbox for arbitrary agents or hostile code.
+- Obtain fresh exports from an authenticated Kubernetes API or trusted CI/artifact channel. The evidence checksum protects integrity; it is not a cryptographic signature or proof of freshness.
+- The standalone gate requires `--release-manifest` and independently rechecks the exported evaluation, evidence, policy and immutable worker image identity; live manager image verification happens separately during release verification.
+- NetworkPolicy enforcement depends on the CNI; the default Kind CNI does not enforce it, so acceptance checks the policy object rather than packet drops.
+
+Release and audit evidence—including the internal read-only conformance check of
+immutable v0.1.8, hosted tag CI run
+[50622156309](https://github.com/northlift/evalgate/actions/runs/50622156309),
+and published `release-verification.json` / `post-publication-verification.json`
+assets—is recorded in [Verification](docs/verification.md),
+[release notes](docs/release-notes-v0.1.8.md) and the
+[public narrative](docs/public-narrative.md). This is not a third-party security
+certification.
+
+See [Security and threat model](docs/security.md) and
+[Architecture](docs/architecture.md) for the detailed trust model and lifecycle.
 
 ## API example
 
