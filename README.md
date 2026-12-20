@@ -75,6 +75,7 @@ base=https://github.com/northlift/evalgate/releases/download/v0.1.3
 for f in SHA256SUMS LICENSE NOTICE RELEASE_NOTES.md \
          release-manifest.json e2e-summary.json release-verification.json \
          post-publication-verification.json \
+         post-publication-verification-exports.tgz \
          accepted-known-good.json rejected-behavioral-regression.json \
          inconclusive-missing-evidence.json release-verification-exports.tgz \
          evalgate-0.1.3.tgz \

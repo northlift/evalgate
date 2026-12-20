@@ -44,7 +44,8 @@ functional repairs remain unchanged.
 - **Complete post-publication attachments:** post-publication verification
   writes and uploads `post-publication-verification-exports.tgz` alongside its
   receipt, and the receipt names that archive; SHA256SUMS covers both new
-  attachments.
+  attachments, and the README download loop includes every checksummed asset.
+  The examples archive is consistently versioned `0.1.3`.
 
 ## Published artifacts
 
