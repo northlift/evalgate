@@ -2,7 +2,7 @@
 
 ## Supported scope
 
-EvalGate v0.1.2 evaluates a fixed allowlist of trusted synthetic fixtures. The
+EvalGate v0.1.3 evaluates a fixed allowlist of trusted synthetic fixtures. The
 worker code is part of this repository and reads only its embedded suite and
 environment configuration. It is **not** a sandbox for arbitrary user code,
 untrusted container images, hostile model output or multi-tenant workloads. Do
@@ -39,7 +39,7 @@ object can recompute a self-consistent digest and observations. Therefore:
   Kubernetes API (or an equivalent protected CI/artifact channel), not as
   untrusted user input.
 - Do not describe the export as cryptographically attributable to a controller
-  without an external signing/attestation layer. v0.1.2 has no signing key,
+  without an external signing/attestation layer. v0.1.3 has no signing key,
   admission webhook or in-cluster provenance service; signing was explicitly
   optional in the release plan.
 - Manual forged status edits that do not also rewrite valid evidence and all

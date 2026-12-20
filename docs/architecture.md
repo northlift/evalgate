@@ -23,7 +23,7 @@ tool, database, message queue or UI dependency.
 | `internal/{verifier,evidence}` | Go | Independent behavioral verification and strict evidence envelope validation |
 | `cmd/gate` | Go CLI (`evalgate-gate`) | Consumer-side promotion check: re-derive digests, re-run verifier and policy against an exported object |
 | `worker/` | Python 3.12.12, no runtime dependencies | Execute synthetic scenarios against a local deterministic mock tool environment and write raw observations to the termination log |
-| `charts/evalgate/` | Helm chart 0.1.2 | CRD, controller Deployment/ServiceAccount/RBAC/Service, worker ServiceAccount, deny-all worker NetworkPolicy, optional ServiceMonitor |
+| `charts/evalgate/` | Helm chart 0.1.3 | CRD, controller Deployment/ServiceAccount/RBAC/Service, worker ServiceAccount, deny-all worker NetworkPolicy, optional ServiceMonitor |
 | `infra/terraform/` | OpenTofu/Terraform with `hashicorp/kubernetes 3.6.0` | Optional namespace, ResourceQuota and LimitRange reference; does not manage Helm objects |
 | `scripts/` | Bash/Python | Disposable Kind lifecycle, T01-T20 E2E harness, release packaging, clean-cluster release verification, CI tool installation |
 
@@ -50,7 +50,7 @@ spec:
   execution:
     maxRetries: 0                          # 0..5
     deadlineSeconds: 120                   # 1..3600 for whole lifecycle
-    cancel: false
+  cancel: false                            # top-level cancellation request
 ```
 
 `configurationDigest` is SHA-256 over canonical JSON containing
@@ -111,7 +111,8 @@ never store a partial envelope.
 4. **Execution.** The controller creates Job
    `eval-<first 8 uid>-g<generation>-a<attempt>` with execution ID
    `<uid>-g<generation>-a<attempt>`, `backoffLimit: 0`, an owner reference
-   matched by group/kind/name/UID, `activeDeadlineSeconds = maximumDurationSeconds + 2`,
+   matched by group/kind/name/UID, and `activeDeadlineSeconds` bounded by
+   `min(maximumDurationSeconds + 2, remaining lifecycle deadline + 2)` (at least 1),
    `ttlSecondsAfterFinished` from `--job-retention-seconds` (default 300), and a
    restricted pod template. It marks the evaluation `Running` with reason
    `ExecutionRunning`. The worker container image pull policy is configured by

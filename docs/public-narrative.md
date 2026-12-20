@@ -16,9 +16,12 @@ first findings, but a fresh re-audit also returned PARTIAL, identifying residual
 gaps in strict evidence validation, recovery durability, disposable-environment
 safeguards, final-artifact hygiene, release-manifest binding, controlled
 restoration testing, documentation consistency and post-publication
-verification. v0.1.2 addresses those findings without changing fixtures or
-thresholds and adds verification of downloaded public release assets from a
-fresh cluster.
+verification. v0.1.2 addressed those findings and added verification of
+downloaded public release assets from a fresh cluster. A subsequent independent
+audit of v0.1.2 returned PARTIAL with no P0/P1 functional blockers but found
+residual P2 issues in scanner coverage, verification-failure status persistence,
+documentation references and the boundary of the separate case-study draft.
+v0.1.3 closes those findings without changing fixtures or thresholds.
 
 The scope is deliberately narrow: EvalGate evaluates trusted synthetic
 fixtures, is not a hostile-code sandbox, does not provide cryptographic signing
@@ -27,6 +30,7 @@ proof of exporter authenticity. Its engineering value is the separation of
 execution, verification and gating; explicit trust boundaries; fail-closed
 recovery and evidence checks; exact tested-image provenance in release
 packaging; ownership-checked disposable test environments; and a reproducible
-public CI and release-verification path. A sanitized engineering case study is
-available in [docs/case-study-northlift.md](case-study-northlift.md); external
-publication of that case study requires separate approval.
+public CI and release-verification path. An [EvalGate audit and repair case
+study](case-study-evalgate.md) is part of the public documentation. A separate
+sanitized Northlift delivery-platform case study is maintained outside this
+public repository as a private draft pending separate publication approval.

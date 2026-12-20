@@ -22,11 +22,12 @@ func TestStrictDecodeRejectsAmbiguousOrIncompleteInput(t *testing.T) {
 		t.Fatalf("valid input rejected: %+v %v", got, err)
 	}
 	cases := map[string]string{
-		"duplicate top-level": `{"name":"a","name":"b","number":1}`,
-		"duplicate nested":    `{"name":"a","number":1,"nested":{"value":"a","value":"b"}}`,
-		"unknown field":       `{"name":"a","number":1,"extra":true}`,
-		"trailing data":       `{"name":"a","number":1} {"name":"b","number":2}`,
-		"wrong type":          `{"name":"a","number":"not-a-number"}`,
+		"duplicate top-level":  `{"name":"a","name":"b","number":1}`,
+		"duplicate nested":     `{"name":"a","number":1,"nested":{"value":"a","value":"b"}}`,
+		"duplicate folded key": `{"name":"a","Name":"b","number":1}`,
+		"unknown field":        `{"name":"a","number":1,"extra":true}`,
+		"trailing data":        `{"name":"a","number":1} {"name":"b","number":2}`,
+		"wrong type":           `{"name":"a","number":"not-a-number"}`,
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {

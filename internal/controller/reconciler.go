@@ -826,17 +826,19 @@ func (r *Reconciler) verifyCompletedJob(ctx context.Context, ae *apiv1alpha1.Age
 		Scenarios:   workerResult.Scenarios,
 	}
 	var storedEvidence *apiv1alpha1.EvaluationEvidence
-	if err := evidence.SetEvidenceDigest(ev); err == nil && evidence.ValidateEnvelope(ev) == nil {
-		storedEvidence = ev
-	} else {
-		decision = policy.Decide(plan.policy, report, duration, fmt.Errorf("%w: evidence envelope failed validation", evidence.ErrInvalidEvidence))
+	if verifyErr == nil {
+		if err := evidence.SetEvidenceDigest(ev); err == nil && evidence.ValidateEnvelope(ev) == nil {
+			storedEvidence = ev
+		} else {
+			decision = policy.Decide(plan.policy, report, duration, fmt.Errorf("%w: evidence envelope failed validation", evidence.ErrInvalidEvidence))
+		}
 	}
 
 	ae.Status.Candidate = &candidateIdentity
 	ae.Status.Suite = &suiteIdentity
 	ae.Status.PolicyDigest = plan.policyDigest
 	ae.Status.Evidence = storedEvidence
-	if verifyErr == nil {
+	if verifyErr == nil && storedEvidence != nil {
 		ae.Status.ResultSummary = &apiv1alpha1.ResultSummary{
 			ScenariosTotal:     report.ScenariosTotal,
 			ScenariosPassed:    report.ScenariosPassed,

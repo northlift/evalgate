@@ -26,8 +26,10 @@ make e2e
 make kind-down
 ```
 
-Scripts refuse ambient kubeconfigs outside `./.local` and non-project Docker
-endpoints unless `EVALGATE_ALLOW_EXTERNAL_DOCKER=1` is explicitly set. Never
+Scripts refuse ambient kubeconfigs outside project-confined paths and
+non-project Docker endpoints. The CI-only exception requires
+`EVALGATE_ALLOW_EXTERNAL_DOCKER=1`, `GITHUB_ACTIONS=true`, `CI=true`, and
+`DOCKER_HOST=unix:///var/run/docker.sock`; it is not a local override. Never
 reuse an unrelated lab daemon or point tests at a production context.
 
 ## Pull requests

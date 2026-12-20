@@ -3,11 +3,12 @@
 package release
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"regexp"
 	"strings"
+
+	"evalgate.northlift.dev/internal/strictjson"
 )
 
 // ManifestSchemaVersion identifies the release manifest schema.
@@ -21,11 +22,19 @@ var (
 
 // Manifest is the subset of the release manifest required for promotion.
 type Manifest struct {
-	Schema         string  `json:"schema"`
-	Version        string  `json:"version"`
-	SourceRevision string  `json:"sourceRevision"`
-	Chart          Chart   `json:"chart"`
-	Images         []Image `json:"images"`
+	Schema         string        `json:"schema"`
+	Product        string        `json:"product,omitempty"`
+	Version        string        `json:"version"`
+	Tag            string        `json:"tag,omitempty"`
+	SourceRevision string        `json:"sourceRevision"`
+	BuiltAt        string        `json:"builtAt,omitempty"`
+	License        string        `json:"license,omitempty"`
+	Chart          Chart         `json:"chart"`
+	Images         []Image       `json:"images"`
+	Binaries       []Binary      `json:"binaries,omitempty"`
+	Examples       Examples      `json:"examples,omitempty"`
+	Evidence       Evidence      `json:"evidence,omitempty"`
+	Compatibility  Compatibility `json:"compatibility,omitempty"`
 }
 
 // Chart identifies the packaged Helm chart bound to the release revision.
@@ -46,6 +55,35 @@ type Image struct {
 	ManifestDigest  string   `json:"manifestDigest,omitempty"`
 	IndexDigest     string   `json:"indexDigest,omitempty"`
 	OCIIndexDigests []string `json:"ociIndexDigests,omitempty"`
+	Archive         string   `json:"archive,omitempty"`
+	ArchiveSHA256   string   `json:"archiveSha256,omitempty"`
+	Base            string   `json:"base,omitempty"`
+}
+
+type Binary struct {
+	Name     string `json:"name"`
+	Platform string `json:"platform"`
+	File     string `json:"file"`
+}
+
+type Examples struct {
+	File string `json:"file"`
+}
+
+type Evidence struct {
+	E2ESummary                string   `json:"e2eSummary"`
+	E2EExports                []string `json:"e2eExports"`
+	ReleaseVerification       string   `json:"releaseVerification"`
+	ReleaseVerificationExport string   `json:"releaseVerificationExports"`
+}
+
+type Compatibility struct {
+	KubernetesTested  string `json:"kubernetesTested"`
+	Kind              string `json:"kind"`
+	Helm              string `json:"helm"`
+	Go                string `json:"go"`
+	PythonWorker      string `json:"pythonWorker"`
+	OpenTofuValidated string `json:"opentofuValidated"`
 }
 
 // Target is the independently supplied execution identity for a release.
@@ -82,7 +120,7 @@ func Load(path string) (Manifest, error) {
 		return Manifest{}, err
 	}
 	var manifest Manifest
-	if err := json.Unmarshal(raw, &manifest); err != nil {
+	if err := strictjson.Decode(raw, &manifest); err != nil {
 		return Manifest{}, fmt.Errorf("parse release manifest: %w", err)
 	}
 	if manifest.Schema != ManifestSchemaVersion {

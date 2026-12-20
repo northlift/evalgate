@@ -269,6 +269,7 @@ jobs:
           python3 scripts/scan-release-artifacts.py "$PWD/dist/public-release"
           RELEASE_DIR="$PWD/dist/public-release" \
             VERIFICATION_OUT="$PWD/dist/post-publication/post-publication-verification.json" \
+            EXPORTS_ARCHIVE_NAME="post-publication-verification-exports.tgz" \
             ./scripts/verify-release.sh
       - name: Attach post-publication verification receipt and refreshed checksums
         env:
@@ -278,6 +279,7 @@ jobs:
           set -euo pipefail
           python3 scripts/scan-release-artifacts.py "$PWD/dist/post-publication"
           cp dist/post-publication/post-publication-verification.json dist/public-release/
+          cp dist/post-publication/post-publication-verification-exports.tgz dist/public-release/
           (
             cd dist/public-release
             rm -f SHA256SUMS
@@ -286,12 +288,15 @@ jobs:
           )
           gh release upload "$GITHUB_REF_NAME" \
             dist/public-release/post-publication-verification.json \
+            dist/public-release/post-publication-verification-exports.tgz \
             dist/public-release/SHA256SUMS --clobber
       - name: Upload post-publication verification
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: post-publication-verification
-          path: dist/post-publication/post-publication-verification.json
+          path: |
+            dist/post-publication/post-publication-verification.json
+            dist/post-publication/post-publication-verification-exports.tgz
           retention-days: 14
       - name: Remove disposable Kind cluster
         if: always()

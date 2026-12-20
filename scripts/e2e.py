@@ -32,7 +32,7 @@ GATE_BIN = Path(os.environ.get("GATE_BIN", str(ROOT / "dist" / "bin" / "gate")))
 CLUSTER_NAME = os.environ.get("CLUSTER_NAME", "evalgate-e2e")
 DEFAULT_POLICY_FILE = ROOT / "examples" / "policies" / "default-policy.json"
 EXPECTED_K8S = "v1.37.0"
-EXPECTED_CONTROLLER_VERSION = "0.1.2"
+EXPECTED_CONTROLLER_VERSION = "0.1.3"
 TEST_RETENTION = 15
 TERMINAL_PHASES = {"Accepted", "Rejected", "Inconclusive", "Cancelled"}
 
@@ -1573,10 +1573,15 @@ def initialize_environment() -> None:
 
         image_id = run(["docker", "image", "inspect", "--format", "{{.Id}}", reference]).stdout.strip()
         assert image_id.startswith("sha256:")
-        archive = ARTIFACTS / (reference.replace(":", "-").replace("/", "-") + ".tar")
-        run(["docker", "image", "save", reference, "-o", str(archive)])
+        imported = os.environ.get("MANAGER_ARCHIVE") if reference == MANAGER_IMAGE else os.environ.get("WORKER_ARCHIVE")
+        if imported and Path(imported).is_file():
+            archive = Path(imported)
+        else:
+            archive = ARTIFACTS / (reference.replace(":", "-").replace("/", "-") + ".tar")
+            run(["docker", "image", "save", reference, "-o", str(archive)])
         info = inspect_saved_image(archive, image_id)
-        archive.unlink()
+        if not imported:
+            archive.unlink()
         return {"reference": reference, **info}
 
     LOCAL_MANIFEST = ARTIFACTS / "local-release-manifest.json"

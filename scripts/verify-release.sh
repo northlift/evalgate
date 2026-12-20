@@ -289,21 +289,22 @@ assert_evidence_state "$AE_REINSTALL" known-good yes
 gate_allow "$AE_REINSTALL" known-good "$EXAMPLES/policies/default-policy.json" >/dev/null
 record_check "reinstall-evaluates-accepted" "reinstalling the released chart after uninstall evaluated a fresh known-good candidate as Accepted/Approved with verified evidence and gate promotion"
 
+EXPORTS_ARCHIVE_NAME="${EXPORTS_ARCHIVE_NAME:-release-verification-exports.tgz}"
 mkdir -p "$(dirname "$VERIFICATION_OUT")/exports"
 cp "$WORK"/*.json "$(dirname "$VERIFICATION_OUT")/exports/"
 (
   cd "$(dirname "$VERIFICATION_OUT")"
   tar --sort=name --mtime='UTC 2026-01-01' --owner=0 --group=0 --numeric-owner \
-    -czf release-verification-exports.tgz exports
+    -czf "$EXPORTS_ARCHIVE_NAME" exports
 )
-python3 - "$VERIFICATION_OUT" "$RESULTS_TSV" "$RELEASE_DIR" "$MANIFEST" "$REVISION" "$VERSION" "$uid" "$job_name" "$promotion" <<'PY'
+python3 - "$VERIFICATION_OUT" "$RESULTS_TSV" "$RELEASE_DIR" "$MANIFEST" "$REVISION" "$VERSION" "$uid" "$job_name" "$promotion" "$EXPORTS_ARCHIVE_NAME" <<'PY'
 import json
 import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-out, tsv, release_dir, manifest_path, revision, version, uid, job_name, promotion = sys.argv[1:]
+out, tsv, release_dir, manifest_path, revision, version, uid, job_name, promotion, exports_archive = sys.argv[1:]
 manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
 checks = []
 for line in Path(tsv).read_text(encoding="utf-8").splitlines():
@@ -340,7 +341,7 @@ summary = {
     "checks": checks,
     "knownGoodExecution": {"evaluationUid": uid, "jobName": job_name},
     "promotionOutput": promotion,
-    "executionExportsArchive": "release-verification-exports.tgz",
+    "executionExportsArchive": exports_archive,
 }
 Path(out).write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 print(f"release verification passed; wrote {out}")

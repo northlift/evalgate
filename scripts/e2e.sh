@@ -8,9 +8,11 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 VERSION="${VERSION:-$(sed -n 's/^VERSION ?= //p' "$ROOT/Makefile")}"
 MANAGER_IMAGE="evalgate-manager:${VERSION}"
 WORKER_IMAGE="evalgate-worker:${VERSION}"
-export ROOT NAMESPACE MANAGER_IMAGE WORKER_IMAGE GATE_BIN HELM_RELEASE CLUSTER_NAME KUBECONFIG OWNERSHIP_FILE VERSION
 ARTIFACT_DIR="$ROOT/.local/e2e-artifacts"
-export ARTIFACT_DIR
+MANAGER_ARCHIVE="$ARTIFACT_DIR/evalgate-manager-${VERSION}.tar"
+WORKER_ARCHIVE="$ARTIFACT_DIR/evalgate-worker-${VERSION}.tar"
+export ROOT NAMESPACE MANAGER_IMAGE WORKER_IMAGE GATE_BIN HELM_RELEASE CLUSTER_NAME KUBECONFIG OWNERSHIP_FILE VERSION
+export ARTIFACT_DIR MANAGER_ARCHIVE WORKER_ARCHIVE
 mkdir -p "$ARTIFACT_DIR"
 
 "$ROOT/scripts/kind-down.sh"
@@ -22,7 +24,9 @@ make -C "$ROOT" build manager-image worker-image \
 }
 docker tag evalgate-manager:local "$MANAGER_IMAGE"
 docker tag evalgate-worker:local "$WORKER_IMAGE"
+docker image save "$MANAGER_IMAGE" -o "$MANAGER_ARCHIVE"
+docker image save "$WORKER_IMAGE" -o "$WORKER_ARCHIVE"
 "$ROOT/scripts/kind-up.sh"
-kind load docker-image --name "$CLUSTER_NAME" "$MANAGER_IMAGE"
-kind load docker-image --name "$CLUSTER_NAME" "$WORKER_IMAGE"
+kind load image-archive "$MANAGER_ARCHIVE" --name "$CLUSTER_NAME"
+kind load image-archive "$WORKER_ARCHIVE" --name "$CLUSTER_NAME"
 python3 "$ROOT/scripts/e2e.py"

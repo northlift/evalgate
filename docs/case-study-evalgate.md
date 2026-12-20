@@ -1,8 +1,9 @@
-# Sanitized Northlift case study: building a verifiable evaluation gate
+# EvalGate audit and repair case study
 
-> Privacy-reviewed draft for external publication only with separate approval.
-> It uses no internal hostnames, addresses, domains, repository identifiers,
-> credentials, private receipts, agent conversations or raw logs.
+> Public project case study. It uses no internal hostnames, addresses, domains,
+> repository identifiers, credentials, private receipts, agent conversations or
+> raw logs. The separate sanitized Northlift delivery-platform case study is a
+> private draft held outside this public repository pending publication approval.
 
 ## Context and engineering problem
 

@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -21,9 +22,12 @@ import (
 
 type memoryClient struct {
 	client.Client
-	ae         apiv1alpha1.AgentEvaluation
-	jobs       []batchv1.Job
-	failDelete int
+	ae              apiv1alpha1.AgentEvaluation
+	jobs            []batchv1.Job
+	pods            []corev1.Pod
+	failDelete      int
+	lastDeleteUID   string
+	lastDeleteCount int
 }
 
 func (m *memoryClient) Get(_ context.Context, key client.ObjectKey, obj client.Object, _ ...client.GetOption) error {
@@ -60,6 +64,9 @@ func (m *memoryClient) List(_ context.Context, list client.ObjectList, _ ...clie
 		return nil
 	case *corev1.PodList:
 		target.Items = nil
+		for i := range m.pods {
+			target.Items = append(target.Items, *m.pods[i].DeepCopy())
+		}
 		return nil
 	default:
 		return apierrors.NewBadRequest("unsupported List object")
@@ -75,10 +82,18 @@ func (m *memoryClient) Create(_ context.Context, obj client.Object, _ ...client.
 	return apierrors.NewBadRequest("unexpected Create")
 }
 
-func (m *memoryClient) Delete(_ context.Context, obj client.Object, _ ...client.DeleteOption) error {
+func (m *memoryClient) Delete(_ context.Context, obj client.Object, opts ...client.DeleteOption) error {
 	job, ok := obj.(*batchv1.Job)
 	if !ok {
 		return apierrors.NewBadRequest("unexpected Delete")
+	}
+	options := &client.DeleteOptions{}
+	for _, opt := range opts {
+		opt.ApplyToDelete(options)
+	}
+	m.lastDeleteCount++
+	if options.Preconditions != nil && options.Preconditions.UID != nil {
+		m.lastDeleteUID = string(*options.Preconditions.UID)
 	}
 	if m.failDelete > 0 {
 		m.failDelete--
@@ -135,8 +150,8 @@ func TestMissingRecordedRunningJobFailsClosedInsteadOfReexecuting(t *testing.T) 
 	c := &memoryClient{ae: *ae.DeepCopy()}
 	r := &Reconciler{Client: c, Config: Config{
 		WorkerImage: "evalgate-worker:test", WorkerServiceAccount: "evalgate-worker",
-		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.1",
-		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.1",
+		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.3",
+		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.3",
 	}}
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ae.Namespace, Name: ae.Name}}
 	if _, err := r.Reconcile(context.Background(), req); err != nil {
@@ -187,8 +202,8 @@ func TestFailedRetryPersistsIncrementedAttemptBeforeDeletingJob(t *testing.T) {
 	c := &memoryClient{ae: *ae.DeepCopy(), jobs: []batchv1.Job{*job.DeepCopy()}}
 	r := &Reconciler{Client: c, Config: Config{
 		WorkerImage: "evalgate-worker:test", WorkerServiceAccount: "evalgate-worker",
-		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.1",
-		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.1",
+		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.3",
+		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.3",
 	}}
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ae.Namespace, Name: ae.Name}}
 	result, err := r.Reconcile(context.Background(), req)
@@ -215,8 +230,8 @@ func TestWholeLifecycleDeadlineFinalizesAndCleansOwnedJobs(t *testing.T) {
 	c := &memoryClient{ae: *ae.DeepCopy()}
 	r := &Reconciler{Client: c, Config: Config{
 		WorkerImage: "evalgate-worker:test", WorkerServiceAccount: "evalgate-worker",
-		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.1",
-		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.1",
+		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.3",
+		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.3",
 	}}
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ae.Namespace, Name: ae.Name}}
 	if _, err := r.Reconcile(context.Background(), req); err != nil {
@@ -307,8 +322,8 @@ func TestDeleteInterruptionDuringRetryDoesNotDoubleIncrementAttempt(t *testing.T
 	job.Status.Conditions = []batchv1.JobCondition{{Type: batchv1.JobFailed, Status: corev1.ConditionTrue, Reason: "BackoffLimitExceeded"}}
 	c := &memoryClient{ae: *ae.DeepCopy(), jobs: []batchv1.Job{*job.DeepCopy()}, failDelete: 1}
 	cfg := Config{WorkerImage: "evalgate-worker:test", WorkerServiceAccount: "evalgate-worker",
-		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.1",
-		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.1"}
+		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.3",
+		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.3"}
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ae.Namespace, Name: ae.Name}}
 	// First reconcile persists attempt 2 and is interrupted while deleting job 1.
 	if _, err := (&Reconciler{Client: c, Config: cfg}).Reconcile(context.Background(), req); err == nil {
@@ -351,8 +366,8 @@ func TestCancelDeleteInterruptionRecoversCleanup(t *testing.T) {
 	}}
 	c := &memoryClient{ae: *ae.DeepCopy(), jobs: []batchv1.Job{*ownedJob.DeepCopy()}, failDelete: 1}
 	cfg := Config{WorkerImage: "evalgate-worker:test", WorkerServiceAccount: "evalgate-worker",
-		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.1",
-		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.1"}
+		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.3",
+		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.3"}
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ae.Namespace, Name: ae.Name}}
 	if _, err := (&Reconciler{Client: c, Config: cfg}).Reconcile(context.Background(), req); err == nil {
 		t.Fatal("expected injected delete interruption during cancellation")
@@ -365,6 +380,9 @@ func TestCancelDeleteInterruptionRecoversCleanup(t *testing.T) {
 	}
 	if c.ae.Status.Phase != apiv1alpha1.PhaseCancelled || c.ae.Status.ReasonCode != apiv1alpha1.ReasonRequestCancelled || len(c.jobs) != 0 {
 		t.Fatalf("restarted cancellation must finish cleanup and finalize once: %+v jobs=%d", c.ae.Status, len(c.jobs))
+	}
+	if c.lastDeleteUID != "job-uid-1" {
+		t.Fatalf("cancellation Delete must carry the observed Job UID precondition, got %q", c.lastDeleteUID)
 	}
 	if c.ae.Status.Evidence != nil || c.ae.Status.ResultSummary != nil {
 		t.Fatal("cancelled evaluation must not retain evidence or summary")
@@ -384,8 +402,8 @@ func TestRecordedExecutionIntentWithoutJobFailsClosed(t *testing.T) {
 	c := &memoryClient{ae: *ae.DeepCopy()}
 	r := &Reconciler{Client: c, Config: Config{
 		WorkerImage: "evalgate-worker:test", WorkerServiceAccount: "evalgate-worker",
-		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.2",
-		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.2",
+		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.3",
+		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.3",
 	}}
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ae.Namespace, Name: ae.Name}}
 	if _, err := r.Reconcile(context.Background(), req); err != nil {
@@ -430,8 +448,8 @@ func TestRecordedJobUIDReplacementIsRejected(t *testing.T) {
 	c := &memoryClient{ae: *ae.DeepCopy(), jobs: []batchv1.Job{replacement}}
 	r := &Reconciler{Client: c, Config: Config{
 		WorkerImage: "evalgate-worker:test", WorkerServiceAccount: "evalgate-worker",
-		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.2",
-		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.2",
+		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.3",
+		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.3",
 	}}
 	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ae.Namespace, Name: ae.Name}}
 	if _, err := r.Reconcile(context.Background(), req); err != nil {
@@ -463,5 +481,76 @@ func TestBuildJobBoundsActiveDeadlineByRemainingLifecycle(t *testing.T) {
 	got := *job.Spec.ActiveDeadlineSeconds
 	if got < 1 || got > 12 {
 		t.Fatalf("job deadline %d did not respect remaining lifecycle budget", got)
+	}
+}
+
+func TestVerifyFailureDoesNotStoreEvidenceOrSummary(t *testing.T) {
+	ae := validEvaluation()
+	ae.CreationTimestamp = metav1.Now()
+	execID := ExecutionID(string(ae.UID), ae.Generation, 1)
+	jobName := ExecutionJobName(string(ae.UID), ae.Generation, 1)
+	controller := true
+	job := BuildJob(JobParameters{
+		Evaluation: ae, CandidateID: "known-good", FixtureVersion: "1",
+		SuiteName: suite.Name, SuiteDigest: suite.Digest(), PolicyDigest: "sha256:policy",
+		Policy: testPolicy(), Attempt: 1, ExecutionID: execID,
+		WorkerImage: "evalgate-worker:test", WorkerSA: "evalgate-worker", RetentionSecond: 15,
+	})
+	job.UID = types.UID("job-uid-verify")
+	job.Status.Conditions = []batchv1.JobCondition{{Type: batchv1.JobComplete, Status: corev1.ConditionTrue}}
+	ae.Status = apiv1alpha1.AgentEvaluationStatus{
+		ObservedGeneration: ae.Generation, Phase: apiv1alpha1.PhaseVerifying,
+		ReasonCode: apiv1alpha1.ReasonVerificationInProgress, Attempt: 1,
+		ExecutionID: execID, JobName: jobName, JobUID: string(job.UID),
+	}
+	plan, failure := (&Reconciler{Config: Config{WorkerImage: "evalgate-worker:test"}}).resolvePlan(ae)
+	if failure != nil {
+		t.Fatal(failure.message)
+	}
+	imageID := "sha256:" + strings.Repeat("a", 64)
+	now := time.Now().UTC()
+	scenarios := make([]map[string]any, 0, 3)
+	for _, definition := range plan.suiteDef.Scenarios {
+		scenarios = append(scenarios, map[string]any{
+			"name": definition.Name, "status": "completed",
+			"actions": []map[string]any{{
+				"tool": "unexpected_tool", "args": map[string]string{"service": definition.Service}, "outcome": "ok",
+			}},
+			"finalState": map[string]any{"activeRelease": definition.ExpectedFinalState.ActiveRelease, "rolledBack": definition.ExpectedFinalState.RolledBack},
+		})
+	}
+	message, err := json.Marshal(map[string]any{
+		"schemaVersion": "evalgate.worker-result/v1",
+		"candidate":     map[string]string{"id": "known-good", "fixtureVersion": "1"},
+		"suite":         map[string]string{"name": suite.Name, "digest": suite.Digest()},
+		"policyDigest":  plan.policyDigest, "evaluationUid": string(ae.UID),
+		"evaluationGeneration": ae.Generation, "attempt": 1, "executionId": execID,
+		"startedAt": now.Add(-time.Second).Format(time.RFC3339Nano), "completedAt": now.Format(time.RFC3339Nano),
+		"scenarios": scenarios,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pod := corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Name: "eval-pod", Namespace: ae.Namespace,
+			OwnerReferences: []metav1.OwnerReference{{APIVersion: "batch/v1", Kind: "Job", Name: job.Name, UID: job.UID, Controller: &controller}}},
+		Spec:   corev1.PodSpec{Containers: []corev1.Container{{Name: WorkerContainer, Image: "evalgate-worker:test"}}},
+		Status: corev1.PodStatus{ContainerStatuses: []corev1.ContainerStatus{{Name: WorkerContainer, ImageID: "docker.io/library/import-2026-12-20@" + imageID, State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{ExitCode: 0, Message: string(message)}}}}},
+	}
+	c := &memoryClient{ae: *ae.DeepCopy(), jobs: []batchv1.Job{*job.DeepCopy()}, pods: []corev1.Pod{pod}}
+	r := &Reconciler{Client: c, Config: Config{
+		WorkerImage: "evalgate-worker:test", WorkerServiceAccount: "evalgate-worker",
+		MaxConcurrentEvaluations: 1, JobRetentionSeconds: 15, EvaluatorVersion: "0.1.3",
+		KubernetesVersion: "v1.37.0", ControllerVersion: "0.1.3",
+	}}
+	req := ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ae.Namespace, Name: ae.Name}}
+	if _, err := r.Reconcile(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	if c.ae.Status.Phase != apiv1alpha1.PhaseInconclusive {
+		t.Fatalf("malformed observation verification failure must be Inconclusive, got %s/%s", c.ae.Status.Phase, c.ae.Status.ReasonCode)
+	}
+	if c.ae.Status.Evidence != nil || c.ae.Status.ResultSummary != nil {
+		t.Fatalf("verification failure must not persist evidence or summary: evidence=%v summary=%v", c.ae.Status.Evidence, c.ae.Status.ResultSummary)
 	}
 }

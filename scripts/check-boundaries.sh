@@ -75,7 +75,10 @@ for line in history:
         continue
     oid = parts[0].decode()
     label = parts[1].decode("utf-8", "replace") if len(parts) > 1 else oid
-    if label.startswith(SKIP_PREFIXES) or not label:
+    if not label:
+        continue
+    if label.startswith(SKIP_PREFIXES):
+        findings.add((f"history:{label}", "tracked-local-state"))
         continue
     blob_paths.setdefault(oid, label)
 if blob_paths:
@@ -101,7 +104,8 @@ if blob_paths:
             findings.add((f"history:{label}", "forbidden-secret-filename"))
         scan(f"history:{label}", data, findings)
     proc.stdin.close()
-    proc.wait()
+    if proc.wait() != 0:
+        findings.add(("git history scan", "git-cat-file-failed"))
 
 if findings:
     for label, rule in sorted(findings)[:30]:

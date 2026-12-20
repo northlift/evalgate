@@ -1,4 +1,4 @@
-# Verification and release gates (v0.1.2)
+# Verification and release gates (v0.1.3)
 
 Every capability claimed for EvalGate is tied to an executable check. Exact
 revision, run IDs and measurements live in GitHub Actions and release assets;
@@ -17,7 +17,8 @@ proof.
    lifecycle deadline, Job construction/security context/resource bounds and
    gate identity/timestamp/budget/equality tests.
 2. **Disposable Kind acceptance (`./scripts/e2e.sh`):** builds exact images,
-   tags/loads the versioned tested images, uses project-confined kubeconfig and
+   saves them once and imports the exact archives with `kind load image-archive`,
+   uses project-confined kubeconfig and
    ownership marker, and exercises T01-T20 plus repeated measurements, resource
    sampling, metrics, TTL/owner cleanup and foreign-resource isolation.
 3. **Public GitHub Actions tag workflow:** static/unit/race, hosted Kind
@@ -25,13 +26,18 @@ proof.
    verification, public release publication, then **post-publication
    verification** that downloads only the public release assets, scans them,
    verifies checksums and installs/verifies them on another fresh Kind cluster
-   before attaching `post-publication-verification.json`.
+   before attaching `post-publication-verification.json` and
+   `post-publication-verification-exports.tgz`.
 
-The earlier v0.1.0 and v0.1.1 independent audits returned PARTIAL. v0.1.1's
-residual findings are repaired in v0.1.2 (strict evidence/gate validation,
-recovery intent/replacement/preconditions/deadlines, environment safeguards,
-final-artifact scanning, controlled-restoration T19, post-publication
-verification and documentation/case-study deliverables). The tag workflow and
+Independent audits of v0.1.0, v0.1.1 and v0.1.2 returned PARTIAL. v0.1.3 closes
+the v0.1.2 audit's residual P2 findings: artifact scanner includes all six
+boundary rule classes and scans OCI JSON config/manifest blobs while excluding
+only binary layer payloads; history scanning flags local-state paths and
+propagates `git cat-file` failure; verification failure stores neither
+evidence nor result summary; stale documentation references are corrected; the
+separate sanitized Northlift delivery-platform case study is held as a private
+draft outside the public repository pending approval; and post-publication
+verification attaches its own execution-exports archive. The tag workflow and
 attached receipts—not this file—are the authoritative status evidence.
 
 ## T01-T20 matrix
@@ -69,20 +75,20 @@ The timeout termination elapsed time is recorded as
 
 ## Release gates G01-G12
 
-| Gate | Required reproducible evidence in v0.1.2 |
+| Gate | Required reproducible evidence in v0.1.3 |
 |---|---|
 | G01 | Tag workflow builds/packages exact tested images, verifies release bundle on fresh Kind, publishes, then post-publication job downloads public assets and re-verifies them; README quick start uses `set -euo pipefail`, explicit kubeconfig/cluster ownership checks, bounded polling loops with terminal-failure handling and safe cleanup; release archives are imported directly with `kind load image-archive` to preserve manifest/index identities |
 | G02 | Synthetic fixtures only; no GPU, paid endpoint, credentials or cloud account; full T01-T20 |
 | G03 | Independent T02/T03/T04 verification and release-verification promotion/denial checks |
 | G04 | Evidence binds candidate/configuration, observed immutable worker image ID, suite, policy, evaluator, environment, UID/generation, attempt, execution ID, Job UID, timestamps and summary; gate requires full release manifest (revision/chart/manager/worker) and validates strict JSON/attempt/deadline/Job UID; manager Pod image ID checked by release verification |
-| G05 | Fail-closed strict decoding and complete scenario/tool/outcome/final-state validation; malformed/incomplete evidence is invalid rather than threshold-failed; gate denies mutated/mismatched/inconclusive/config/timeout evidence. Replay of authentic old evidence for the same immutable release target is explicitly outside standalone gate authenticity: consumers must supply fresh output from the authenticated API/CI channel |
+| G05 | Fail-closed strict decoding and complete scenario/tool/outcome/final-state validation; malformed/incomplete evidence is invalid rather than threshold-failed; verification failure stores neither evidence nor result summary; gate denies mutated/mismatched/inconclusive/config/timeout evidence. Replay of authentic old evidence for the same immutable release target is explicitly outside standalone gate authenticity: consumers must supply fresh output from the authenticated API/CI channel |
 | G06 | Hosted T09/T10/T11/T13/T14 plus unit tests for missing recorded intent/Job, replaced Job UID, retry/cancel Delete interruption, UID delete preconditions, whole-lifecycle deadline recheck and remaining-budget Job deadline |
 | G07 | Metrics/labels bounded, queue/active gauges, cleanup failure metrics, TTL/owner cascade, restricted security contexts and declared resources verified |
 | G08 | GitHub-hosted tag workflow executes all checks for exact revision; post-publication job repeats release verification from downloaded public assets |
 | G09 | README, SECURITY/security, operations, architecture and release notes document trust model, synthetic fixtures, NetworkPolicy/CNI caveat, disposable safeguards and limitations |
 | G10 | Hosted E2E summary records five repeated trials per fixture, false rejections, install/cold/warm/deadline/cancellation/timing/resource fields and hardware/tool metadata with labels stating methodology limits |
 | G11 | T18 clean install, T19 uninstall/CRD retention/materially changed dev revision defect+restoration/fresh retained re-export verification, release-verification install/uninstall/reinstall, fresh post-publication release install |
-| G12 | Working-tree plus full reachable Git-blob boundary scan (errors propagated, no matched content printed), final distributed artifact scan over text/config files, archive metadata/members and compiled binary host-path/credential patterns (opaque compressed layer blobs and embedded upstream documentation IP examples are documented exclusions), canonical clean public history, checksum verification and post-publication public asset scan |
+| G12 | Working-tree plus full reachable Git-blob boundary scan (local-state paths flagged, `git cat-file` failures propagated, no matched content printed), final distributed artifact scan with all six host-path/private-key/token/credential/private-IP rules over text/config files, archive metadata/members including OCI JSON config/manifest blobs and compiled binary host-path/credential patterns (opaque binary layer payloads and embedded upstream documentation IP examples are documented exclusions), canonical clean public history, checksum verification and post-publication public asset scan |
 
 `post-publication-verification.json` attached by the tag workflow is the
 authoritative receipt for installation from public assets. Local runs and

@@ -15,14 +15,13 @@ The default demonstration is fully synthetic and deterministic. It needs no
 GPU, paid inference endpoint, external credentials or cloud account, and never
 trusts a verdict reported by the execution worker.
 
-> **Scope of v0.1.2:** EvalGate runs trusted, allowlisted synthetic evaluation
+> **Scope of v0.1.3:** EvalGate runs trusted, allowlisted synthetic evaluation
 > fixtures. It is not a sandbox for hostile LLM code and does not evaluate
 > arbitrary user-supplied agents. See [Security](docs/security.md) for the
-> precise trust model and limitations. The independent v0.1.1 re-audit returned
-> PARTIAL; v0.1.2 repairs strict JSON/evidence completeness, lifecycle and
-> replacement-Job recovery, disposable-environment safeguards, final-artifact
-> hygiene, materially different controlled restoration testing, and adds
-> post-publication verification from downloaded public assets.
+> precise trust model and limitations. Independent audits of v0.1.1 and v0.1.2
+> returned PARTIAL; v0.1.3 closes the remaining scanner coverage, verification-
+> status persistence, documentation and private case-study boundary findings
+> while retaining strict evidence/recovery/environment/post-publication checks.
 
 ## How it works
 
@@ -64,7 +63,7 @@ The evidence digest is an integrity checksum, not a signature. `evalgate-gate ve
 
 ## Quick start from the public release
 
-The commands below install the published `v0.1.2` artifacts on a fresh
+The commands below install the published `v0.1.3` artifacts on a fresh
 disposable [Kind](https://kind.sigs.k8s.io/) cluster. Tested with Kind v0.33.0
 (Kubernetes v1.37.0), Helm v4.3.0 and Linux amd64. For other clusters, load the
 images into a registry or configure `manager.image.repository`,
@@ -72,15 +71,15 @@ images into a registry or configure `manager.image.repository`,
 
 ```sh
 mkdir evalgate-release && cd evalgate-release
-base=https://github.com/northlift/evalgate/releases/download/v0.1.2
+base=https://github.com/northlift/evalgate/releases/download/v0.1.3
 for f in SHA256SUMS LICENSE NOTICE RELEASE_NOTES.md \
          release-manifest.json e2e-summary.json release-verification.json \
          post-publication-verification.json \
          accepted-known-good.json rejected-behavioral-regression.json \
          inconclusive-missing-evidence.json release-verification-exports.tgz \
-         evalgate-0.1.2.tgz \
-         evalgate-manager-0.1.2.tar evalgate-worker-0.1.2.tar \
-         evalgate-examples-0.1.2.tgz \
+         evalgate-0.1.3.tgz \
+         evalgate-manager-0.1.3.tar evalgate-worker-0.1.3.tar \
+         evalgate-examples-0.1.3.tgz \
          evalgate-gate-linux-amd64 evalgate-manager-linux-amd64; do
   curl -fsSLO "$base/$f"
 done
@@ -99,8 +98,8 @@ test ! -e "$KUBECONFIG"
 unset DOCKER_CONTEXT
 unset HELM_KUBEAPISERVER HELM_KUBETOKEN HELM_KUBEASUSER HELM_KUBEASGROUPS HELM_KUBECAFILE HELM_KUBECONFIG HELM_NAMESPACE
 kind create cluster --name evalgate-demo --kubeconfig "$KUBECONFIG"
-kind load image-archive evalgate-manager-0.1.2.tar --name evalgate-demo
-kind load image-archive evalgate-worker-0.1.2.tar --name evalgate-demo
+kind load image-archive evalgate-manager-0.1.3.tar --name evalgate-demo
+kind load image-archive evalgate-worker-0.1.3.tar --name evalgate-demo
 ```
 
 Prepare a restricted namespace and install the released chart:
@@ -113,7 +112,7 @@ kubectl --kubeconfig "$KUBECONFIG" label namespace evalgate-system \
   pod-security.kubernetes.io/audit=restricted \
   pod-security.kubernetes.io/warn=restricted --overwrite
 helm --kubeconfig "$KUBECONFIG" --kube-context kind-evalgate-demo \
-  install evalgate ./evalgate-0.1.2.tgz --namespace evalgate-system --wait
+  install evalgate ./evalgate-0.1.3.tgz --namespace evalgate-system --wait
 ```
 
 Extract the examples archive, run the known-good candidate, export that fresh
@@ -121,7 +120,7 @@ evaluation from the authenticated Kubernetes API and verify it with the
 released gate binary against the released manifest:
 
 ```sh
-tar -xzf evalgate-examples-0.1.2.tgz
+tar -xzf evalgate-examples-0.1.3.tgz
 kubectl --kubeconfig "$KUBECONFIG" -n evalgate-system apply -f examples/accepted/known-good.yaml
 deadline=$((SECONDS + 180))
 while :; do
@@ -267,7 +266,7 @@ Release packaging and clean-cluster verification:
 
 ```sh
 make build manager-image worker-image
-VERSION=0.1.2 E2E_SUMMARY=.local/e2e-artifacts/e2e-summary.json make package-release
+VERSION=0.1.3 E2E_SUMMARY=.local/e2e-artifacts/e2e-summary.json make package-release
 RELEASE_DIR=dist/release make verify-release
 ```
 
@@ -295,8 +294,8 @@ then publishes the GitHub Release.
 - [Security and threat model](docs/security.md)
 - [Operations, diagnostics and recovery](docs/operations.md)
 - [Acceptance verification T01-T20 and release gates G01-G12](docs/verification.md)
-- [v0.1.2 release notes](docs/release-notes-v0.1.2.md), [v0.1.1 release notes](docs/release-notes-v0.1.1.md) and [v0.1.0 release notes](docs/release-notes-v0.1.0.md)
-- [Sanitized Northlift engineering case study](docs/case-study-northlift.md)
+- [v0.1.3 release notes](docs/release-notes-v0.1.3.md), [v0.1.2 release notes](docs/release-notes-v0.1.2.md), [v0.1.1 release notes](docs/release-notes-v0.1.1.md) and [v0.1.0 release notes](docs/release-notes-v0.1.0.md)
+- [EvalGate audit and repair case study](docs/case-study-evalgate.md)
 - [Factual public narrative](docs/public-narrative.md)
 - [Contributing](CONTRIBUTING.md) and [Security policy](SECURITY.md)
 - [Examples and evidence provenance](examples/README.md)

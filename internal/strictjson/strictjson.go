@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 )
 
 // Decode rejects duplicate object keys, unknown struct fields and trailing data.
@@ -58,10 +59,11 @@ func scanValue(dec *json.Decoder) error {
 			if !ok {
 				return fmt.Errorf("object key is not a string: %v", keyTok)
 			}
-			if _, exists := seen[key]; exists {
+			folded := strings.ToLower(key)
+			if _, exists := seen[folded]; exists {
 				return fmt.Errorf("duplicate JSON object key %q", key)
 			}
-			seen[key] = struct{}{}
+			seen[folded] = struct{}{}
 			if err := scanValue(dec); err != nil {
 				return err
 			}
