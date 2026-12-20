@@ -23,7 +23,7 @@ tool, database, message queue or UI dependency.
 | `internal/{verifier,evidence}` | Go | Independent behavioral verification and strict evidence envelope validation |
 | `cmd/gate` | Go CLI (`evalgate-gate`) | Consumer-side promotion check: re-derive digests, re-run verifier and policy against an exported object |
 | `worker/` | Python 3.12.12, no runtime dependencies | Execute synthetic scenarios against a local deterministic mock tool environment and write raw observations to the termination log |
-| `charts/evalgate/` | Helm chart 0.1.4 | CRD, controller Deployment/ServiceAccount/RBAC/Service, worker ServiceAccount, deny-all worker NetworkPolicy, optional ServiceMonitor |
+| `charts/evalgate/` | Helm chart 0.1.5 | CRD, controller Deployment/ServiceAccount/RBAC/Service, worker ServiceAccount, deny-all worker NetworkPolicy, optional ServiceMonitor |
 | `infra/terraform/` | OpenTofu/Terraform with `hashicorp/kubernetes 3.6.0` | Optional namespace, ResourceQuota and LimitRange reference; does not manage Helm objects |
 | `scripts/` | Bash/Python | Disposable Kind lifecycle, T01-T20 E2E harness, release packaging, clean-cluster release verification, CI tool installation |
 

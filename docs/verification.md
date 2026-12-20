@@ -1,4 +1,4 @@
-# Verification and release gates (v0.1.4)
+# Verification and release gates (v0.1.5)
 
 Every capability claimed for EvalGate is tied to an executable check. Exact
 revision, run IDs and measurements live in GitHub Actions and release assets;
@@ -29,16 +29,18 @@ proof.
    before attaching `post-publication-verification.json` and
    `post-publication-verification-exports.tgz`.
 
-Independent audits of v0.1.0, v0.1.1, v0.1.2 and v0.1.3 returned PARTIAL.
-v0.1.4 closes the v0.1.3 audit findings: shared script setup rejects optimized
-Python (`-O`/`PYTHONOPTIMIZE`) before verification so mandatory assertions cannot
-be compiled away, with negative regression tests; README installation records
-the created cluster context/UID/node ownership identity and cleanup proves an
-exact match before uninstall or destructive deletion, with an explicit
-non-inverted cluster-name precheck; stale local top-level verification receipts
-are removed; and the v0.1.2 scanner/history/evidence-status/docs/private-draft
-repairs remain in place. The tag workflow and attached receipts—not this
-file—are the authoritative status evidence.
+Independent audits of v0.1.0, v0.1.1, v0.1.2, v0.1.3 and v0.1.4 returned
+PARTIAL. v0.1.4 rejected optimized Python (`-O`/`PYTHONOPTIMIZE`) before
+verification with negative tests, recorded and rechecked disposable cluster
+context/UID/node identity before public cleanup, and removed stale local
+receipts. v0.1.5 closes the remaining cleanup and quick-start findings:
+`kind-down.sh` captures cluster enumeration first and fails without removing
+ownership evidence when discovery errors (with negative tests for preserved and
+stale confirmed-absence cases); the README's initial download/checksum block
+enables strict shell error handling before directory creation, and verifies
+checksums before executable permissions. Prior scanner/history/evidence/docs/
+private-draft repairs remain in place. The tag workflow and attached
+receipts—not this file—are the authoritative status evidence.
 
 ## T01-T20 matrix
 
@@ -75,7 +77,7 @@ The timeout termination elapsed time is recorded as
 
 ## Release gates G01-G12
 
-| Gate | Required reproducible evidence in v0.1.4 |
+| Gate | Required reproducible evidence in v0.1.5 |
 |---|---|
 | G01 | Tag workflow builds/packages exact tested images, verifies release bundle on fresh Kind, publishes, then post-publication job downloads public assets and re-verifies them; README quick start uses `set -euo pipefail`, explicit kubeconfig, recorded cluster context/UID/node ownership before cleanup, non-inverted cluster-name precheck, bounded polling loops with terminal-failure handling; release archives are imported directly with `kind load image-archive` to preserve manifest/index identities |
 | G02 | Synthetic fixtures only; no GPU, paid endpoint, credentials or cloud account; full T01-T20 |

@@ -1,5 +1,7 @@
 # EvalGate v0.1.4
 
+> **Audit status:** an independent Astra Medium Oracle audit of v0.1.4 returned PARTIAL with two bounded operational findings (cleanup discovery-error handling and README initial download failure handling). v0.1.4 is superseded by v0.1.5; its published assets were not modified.
+
 v0.1.4 is the bounded repair release following the independent Astra Medium
 Oracle audit of v0.1.3, which returned **PARTIAL**. The audit confirmed the
 public release inventory, hosted CI runs, functional MVP, frozen fixtures and

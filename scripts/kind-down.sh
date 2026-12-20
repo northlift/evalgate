@@ -3,7 +3,9 @@
 set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
-if kind get clusters | grep -qx "$CLUSTER_NAME"; then
+# A discovery error must never be mistaken for confirmed cluster absence.
+cluster_listing="$(kind get clusters)"
+if grep -qx "$CLUSTER_NAME" <<<"$cluster_listing"; then
   require_owned_cluster
   kind delete cluster --name "$CLUSTER_NAME" --kubeconfig "$KUBECONFIG"
   rm -f "$KUBECONFIG" "$OWNERSHIP_FILE"

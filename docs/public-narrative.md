@@ -23,14 +23,15 @@ residual P2 issues in scanner coverage, verification-failure status persistence,
 documentation references and the boundary of the separate case-study draft.
 v0.1.3 closed those findings without changing fixtures or thresholds; a
 follow-up review caught a README asset-list omission that was corrected before
-the final v0.1.3 publication. An independent Astra Medium Oracle audit of
-v0.1.3 then returned PARTIAL with bounded qualification findings: harness
-assertions could be disabled under optimized Python, the public README cleanup
-did not first prove recorded cluster identity, and a stale local receipt
-remained in the work area. v0.1.4 makes optimized-Python execution fail closed
-with negative tests, records and re-verifies disposable cluster identity before
-public cleanup, removes the stale local receipt, and retains all prior
-engineering and release repairs without changing fixtures or thresholds.
+the final v0.1.3 publication. Independent Astra Medium Oracle audits of v0.1.3 and
+v0.1.4 returned PARTIAL with bounded qualification findings. v0.1.4 made
+optimized-Python execution fail closed with negative tests, made public cleanup
+prove recorded cluster identity, removed the stale local receipt, and retained
+all prior engineering and release repairs. v0.1.5 makes cluster-enumeration
+failures during cleanup terminate without deleting ownership records (covered
+by negative tests) and makes the initial README download/checksum block fail
+closed before setting executable permissions, without changing fixtures or
+thresholds.
 
 The scope is deliberately narrow: EvalGate evaluates trusted synthetic
 fixtures, is not a hostile-code sandbox, does not provide cryptographic signing

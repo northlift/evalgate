@@ -2,7 +2,7 @@
 # Distroless-style minimal runtime image built from a statically linked Go binary.
 FROM scratch
 
-ARG VERSION=0.1.4
+ARG VERSION=0.1.5
 
 LABEL org.opencontainers.image.title="EvalGate Manager" \
       org.opencontainers.image.description="Kubernetes controller for AI agent evaluation and release verification" \
