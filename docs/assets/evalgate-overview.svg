@@ -1,79 +1,102 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-labelledby="title desc">
-  <title id="title">EvalGate verification flow</title>
-  <desc id="desc">A restricted worker runs trusted synthetic scenarios and emits raw observations with no verdict. The independent Go verifier replays behavior and applies policy, recording a terminal status and valid evidence. A standalone release gate rechecks the export against the release manifest and returns PROMOTE or DENY.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 448" width="1200" height="448" role="img" aria-labelledby="eg-title eg-desc">
+  <title id="eg-title">EvalGate verification flow</title>
+  <desc id="eg-desc">A restricted worker runs trusted synthetic scenarios and emits raw observations with no verdict. The independent Go verifier replays behavior and applies policy, recording a terminal status and bound evidence. A standalone release gate rechecks the exported evaluation against the release manifest and returns PROMOTE or DENY.</desc>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#101C30"/>
-      <stop offset="1" stop-color="#09111F"/>
-    </linearGradient>
-    <radialGradient id="glowCenter" cx="50%" cy="54%" r="48%">
-      <stop offset="0" stop-color="#818CF8" stop-opacity="0.10"/>
-      <stop offset="0.55" stop-color="#22D3EE" stop-opacity="0.04"/>
-      <stop offset="1" stop-color="#0B1424" stop-opacity="0"/>
-    </radialGradient>
-    <clipPath id="frameClip">
-      <rect x="1" y="1" width="1198" height="438" rx="24"/>
-    </clipPath>
-    <style>
-      .sans { font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "DejaVu Sans", sans-serif; }
-      .mono { font-family: "SFMono-Regular", Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace; }
-      .bold { font-weight: 700; }
-      .semibold { font-weight: 600; }
-    </style>
+    <pattern id="bg-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="0.9" fill="#16201c"/>
+    </pattern>
+    <marker id="arrow-loop" viewBox="0 0 10 10" refX="8.2" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.8 5 L 1 8.5 z" fill="#34d399"/>
+    </marker>
   </defs>
+  <style>
+    text { font-family: 'Fira Sans', 'Inter', 'Liberation Sans', 'DejaVu Sans', system-ui, -apple-system, sans-serif; }
+  </style>
 
-  <rect x="1" y="1" width="1198" height="438" rx="24" fill="url(#bg)" stroke="#24364D" stroke-width="1.5"/>
-  <g clip-path="url(#frameClip)">
-    <rect x="0" y="0" width="1200" height="440" fill="url(#glowCenter)"/>
-  </g>
+  <!-- Canvas background -->
+  <rect width="1200" height="448" rx="16" fill="#0b0f0e"/>
+  <rect width="1200" height="448" rx="16" fill="url(#bg-grid)" opacity="0.7"/>
 
   <!-- Header -->
-  <text x="56" y="46" class="sans bold" font-size="11.5" letter-spacing="2" fill="#67E8F9">EVALGATE · VERIFICATION FLOW</text>
-  <text x="56" y="90" class="sans bold" font-size="33" letter-spacing="-0.5" fill="#F8FAFC">Execution cannot approve itself.</text>
+  <text x="44" y="48" font-size="29" font-weight="700" fill="#f5faf7" letter-spacing="-0.3">EvalGate</text>
+  <line x1="172" y1="28" x2="172" y2="52" stroke="#2d4038" stroke-width="1.6"/>
+  <text x="188" y="48" font-size="18.5" font-weight="500" fill="#aec4ba">Verified Agent Evaluation &amp; Release Gate</text>
+  <text x="44" y="74" font-size="14" fill="#89a498">Execution &#8594; Raw observations &#8594; Independent verification &#8594; Bound evidence &#8594; Release decision</text>
 
-  <!-- Stage labels -->
-  <text x="56" y="126" class="sans bold" font-size="12.5" letter-spacing="1.4" fill="#67E8F9">01  EXECUTE</text>
-  <text x="446" y="126" class="sans bold" font-size="12.5" letter-spacing="1.4" fill="#A5B4FC">02  VERIFY</text>
-  <text x="862" y="126" class="sans bold" font-size="12.5" letter-spacing="1.4" fill="#6EE7B7">03  RELEASE GATE</text>
+  <!-- Legend -->
+  <rect x="824" y="24" width="336" height="40" rx="10" fill="#101715" stroke="#25342e" stroke-width="1.1"/>
+  <line x1="844" y1="44" x2="866" y2="44" stroke="#34d399" stroke-width="2.4"/>
+  <text x="874" y="48" font-size="12.2" font-weight="600" fill="#e2f0e9">Execution</text>
+  <line x1="950" y1="44" x2="972" y2="44" stroke="#60a5fa" stroke-width="2.2" stroke-dasharray="5 3"/>
+  <text x="980" y="48" font-size="12.2" font-weight="600" fill="#e2f0e9">Verification</text>
+  <line x1="1062" y1="44" x2="1084" y2="44" stroke="#f59e0b" stroke-width="2.4"/>
+  <text x="1092" y="48" font-size="12.2" font-weight="600" fill="#e2f0e9">Decision</text>
 
-  <!-- Flow connectors -->
-  <path d="M364 262 H438" fill="none" stroke="#67C8DC" stroke-width="2"/>
-  <path d="M435 255 L444 262 L435 269" fill="none" stroke="#67C8DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M780 262 H854" fill="none" stroke="#9AA9E8" stroke-width="2"/>
-  <path d="M851 255 L860 262 L851 269" fill="none" stroke="#9AA9E8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Stages -->
+  <g class="stage">
+    <rect x="40" y="154" width="320" height="244" rx="15" fill="#111715" stroke="#25342e" stroke-width="1.3"/>
+    <rect x="125" y="140" width="150" height="28" rx="8" fill="#0f1614" stroke="#25342e" stroke-width="1.15"/>
+    <text x="200" y="159" text-anchor="middle" font-size="14.5" font-weight="700" fill="#d8eae1" letter-spacing="0.2">1  Execute</text>
+  </g>
+  <g class="stage">
+    <rect x="430" y="154" width="352" height="244" rx="15" fill="#111715" stroke="#25342e" stroke-width="1.3"/>
+    <rect x="538" y="140" width="136" height="28" rx="8" fill="#0f1614" stroke="#25342e" stroke-width="1.15"/>
+    <text x="606" y="159" text-anchor="middle" font-size="14.5" font-weight="700" fill="#d8eae1" letter-spacing="0.2">2  Verify</text>
+  </g>
+  <g class="stage">
+    <rect x="852" y="154" width="308" height="244" rx="15" fill="#111715" stroke="#25342e" stroke-width="1.3"/>
+    <rect x="922" y="140" width="168" height="28" rx="8" fill="#0f1614" stroke="#25342e" stroke-width="1.15"/>
+    <text x="1006" y="159" text-anchor="middle" font-size="14.5" font-weight="700" fill="#d8eae1" letter-spacing="0.2">3  Release Gate</text>
+  </g>
 
-  <!-- 01 EXECUTE -->
-  <rect x="56" y="142" width="306" height="240" rx="22" fill="#101C2F" stroke="#263A56" stroke-width="1.3"/>
-  <rect x="84" y="170" width="48" height="48" rx="14" fill="#102D3D" stroke="#2B6881"/>
-  <path d="M102 187 L116 194.5 L102 202 Z" fill="#67E8F9" stroke="#67E8F9" stroke-width="1.5" stroke-linejoin="round"/>
-  <text x="84" y="252" class="sans bold" font-size="24" fill="#F1F5F9">Restricted worker</text>
-  <text x="84" y="279" class="sans" font-size="14" fill="#98AEC4">runs synthetic scenarios in a Job</text>
-  <rect x="84" y="308" width="250" height="40" rx="12" fill="#0E2934" stroke="#295B70"/>
-  <text x="209" y="333" text-anchor="middle" class="sans semibold" font-size="13" fill="#B9EAF3">raw observations <tspan fill="#476E80">·</tspan> <tspan fill="#99F6E4" font-weight="700">NO VERDICT</tspan></text>
+  <!-- 1 Execute -->
+  <rect x="58" y="186" width="284" height="194" rx="12" fill="#18211e" stroke="#2e3f38" stroke-width="1.2"/>
+  <g transform="translate(76.0, 212.0)">
+    <rect x="7" y="8" width="22" height="19" rx="5.5" fill="#132520" stroke="#34d399" stroke-width="2"/>
+    <path d="M13 15.5l3 2.5-3 2.5M18.5 20.5h4.5" fill="none" stroke="#6ee7b7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M18 5v3M14 27v3M22 27v3" stroke="#34d399" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <text x="126" y="232" font-size="17.5" font-weight="700" fill="#f4faf6">Restricted worker</text>
+  <text x="126" y="256" font-size="13.2" fill="#aec4ba">Runs trusted synthetic</text>
+  <text x="126" y="274" font-size="13.2" fill="#aec4ba">scenarios in a Job</text>
+  <rect x="76" y="316" width="248" height="34" rx="7" fill="#111917" stroke="#2a3b34" stroke-width="1"/>
+  <text x="200" y="337.5" text-anchor="middle" font-size="12.2" font-weight="600" fill="#cfe2d9">raw observations &#183; <tspan fill="#a7f3d0">NO VERDICT</tspan></text>
 
-  <!-- 02 VERIFY -->
-  <rect x="446" y="142" width="332" height="240" rx="22" fill="#121F36" stroke="#435B8A" stroke-width="1.5"/>
-  <rect x="474" y="170" width="48" height="48" rx="14" fill="#1A2C52" stroke="#5975C8"/>
-  <path d="M488 194 L496 202 L510 185" fill="none" stroke="#C7D2FE" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="474" y="252" class="sans bold" font-size="24" fill="#F1F5F9">Independent verifier</text>
-  <text x="474" y="279" class="sans" font-size="14" fill="#A8B8D4">replays behavior · applies policy</text>
-  <text x="474" y="308" class="sans bold" font-size="11" letter-spacing="1.1" fill="#879AC0">STATUS + VALID EVIDENCE</text>
-  <text x="474" y="333" class="sans semibold" font-size="13.5" fill="#A7F3D0">✓ Accepted</text>
-  <text x="610" y="333" class="sans semibold" font-size="13.5" fill="#FECDD3">× Rejected</text>
-  <text x="474" y="360" class="sans semibold" font-size="13.5" fill="#FDE68A">! Inconclusive</text>
-  <text x="610" y="360" class="sans semibold" font-size="13.5" fill="#CBD5E1">⊘ Cancelled</text>
+  <!-- 2 Verify -->
+  <rect x="448" y="186" width="316" height="194" rx="12" fill="#18211e" stroke="#2e3f38" stroke-width="1.2"/>
+  <g transform="translate(466.0, 212.0)">
+    <path d="M18 6.5l10 4v7.5c0 6-4.2 10.2-10 12-5.8-1.8-10-6-10-12v-7.5z" fill="#142030" stroke="#60a5fa" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M13.5 18.2l3.1 3.1 6-6.2" fill="none" stroke="#93c5fd" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="516" y="232" font-size="17.5" font-weight="700" fill="#f4faf6">Independent verifier</text>
+  <text x="516" y="256" font-size="13.2" fill="#aec4ba">Replays behavior and applies policy</text>
+  <text x="516" y="274" font-size="13.2" fill="#aec4ba">Records status and bound evidence</text>
+  <text x="466" y="306" font-size="10.8" font-weight="700" fill="#829d91" letter-spacing="1">STATUS + VALID EVIDENCE</text>
+  <text x="466" y="330" font-size="13" font-weight="600" fill="#a7f3d0">&#10003; Accepted</text>
+  <text x="604" y="330" font-size="13" font-weight="600" fill="#fb923c">&#215; Rejected</text>
+  <text x="466" y="354" font-size="13" font-weight="600" fill="#fbbf24">! Inconclusive</text>
+  <text x="604" y="354" font-size="13" font-weight="600" fill="#cbd5e1">&#8856; Cancelled</text>
 
-  <!-- 03 RELEASE GATE -->
-  <rect x="862" y="142" width="282" height="240" rx="22" fill="#0E1B2A" stroke="#2D5458" stroke-width="1.3"/>
-  <rect x="890" y="170" width="48" height="48" rx="14" fill="#103433" stroke="#2F7C70"/>
-  <path d="M905 186 L913 194 L905 202 M917 202 H927" fill="none" stroke="#6EE7B7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="890" y="252" class="sans bold" font-size="24" fill="#F1F5F9">Release gate</text>
-  <text x="890" y="279" class="sans" font-size="14" fill="#9AB9BC">rechecks evidence + manifest</text>
-  <rect x="890" y="312" width="108" height="42" rx="11" fill="#0E332C" stroke="#2D8B73"/>
-  <text x="944" y="339" text-anchor="middle" class="sans bold" font-size="13.5" letter-spacing="0.2" fill="#A7F3D0">✓ PROMOTE</text>
-  <rect x="1008" y="312" width="108" height="42" rx="11" fill="#351923" stroke="#8C4058"/>
-  <text x="1062" y="339" text-anchor="middle" class="sans bold" font-size="13.5" letter-spacing="0.2" fill="#FECDD3">× DENY</text>
+  <!-- 3 Release Gate -->
+  <rect x="870" y="186" width="272" height="194" rx="12" fill="#18211e" stroke="#2e3f38" stroke-width="1.2"/>
+  <g transform="translate(888.0, 212.0)">
+    <rect x="4" y="4" width="28" height="28" rx="7" fill="#132520" stroke="#34d399" stroke-width="2"/>
+    <path d="M9 18l3.5 3.5L19 14" fill="none" stroke="#34d399" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M21 15l6 6M27 15l-6 6" fill="none" stroke="#f59e0b" stroke-width="2.3" stroke-linecap="round"/>
+  </g>
+  <text x="938" y="232" font-size="17.5" font-weight="700" fill="#f4faf6">Release gate</text>
+  <text x="938" y="256" font-size="13.2" fill="#aec4ba">Rechecks evidence against</text>
+  <text x="938" y="274" font-size="13.2" fill="#aec4ba">the release manifest</text>
+  <rect x="888" y="310" width="114" height="40" rx="8" fill="#132620" stroke="#34d399" stroke-width="1.2"/>
+  <text x="945" y="335" text-anchor="middle" font-size="13.2" font-weight="700" fill="#a7f3d0">&#10003; PROMOTE</text>
+  <rect x="1010" y="310" width="114" height="40" rx="8" fill="#271c10" stroke="#f59e0b" stroke-width="1.2"/>
+  <text x="1067" y="335" text-anchor="middle" font-size="13.2" font-weight="700" fill="#fb923c">&#215; DENY</text>
 
-  <!-- Minimal trust note -->
-  <text x="600" y="416" text-anchor="middle" class="sans" font-size="12" fill="#7F94AA">Trusted synthetic fixtures  ·  SHA-256 integrity, not a signature  ·  no GPU, paid endpoint or credentials</text>
+  <!-- Connections -->
+  <path d="M 364 276 L 421 276" fill="none" stroke="#34d399" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-loop)"/>
+  <path d="M 786 276 L 843 276" fill="none" stroke="#34d399" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-loop)"/>
+
+  <!-- Footer -->
+  <text x="44" y="430" font-size="12" fill="#70897f">Trusted synthetic fixtures &#183; SHA-256 integrity, not a signature &#183; default demo needs no GPU or credentials</text>
+  <text x="1156" y="430" text-anchor="end" font-size="11.2" fill="#5e746b">Self-contained SVG</text>
 </svg>
