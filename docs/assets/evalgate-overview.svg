@@ -1,37 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 680" width="1440" height="680" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-labelledby="title desc">
   <title id="title">EvalGate verification flow</title>
-  <desc id="desc">A restricted Python worker in a Kubernetes Job runs trusted synthetic scenarios and writes raw observations without a verdict. The Go controller independently verifies behavior and policy, then records terminal status and valid evidence. A standalone gate rechecks the exported evaluation against policy and the immutable release manifest before emitting PROMOTE or DENY.</desc>
+  <desc id="desc">A restricted worker runs trusted synthetic scenarios and emits raw observations with no verdict. The independent Go verifier replays behavior and applies policy, recording a terminal status and valid evidence. A standalone release gate rechecks the export against the release manifest and returns PROMOTE or DENY.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#101C30"/>
       <stop offset="1" stop-color="#09111F"/>
     </linearGradient>
-    <radialGradient id="glowCyan" cx="12%" cy="8%" r="48%">
-      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.11"/>
-      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="glowIndigo" cx="54%" cy="30%" r="38%">
+    <radialGradient id="glowCenter" cx="50%" cy="54%" r="48%">
       <stop offset="0" stop-color="#818CF8" stop-opacity="0.10"/>
-      <stop offset="1" stop-color="#818CF8" stop-opacity="0"/>
+      <stop offset="0.55" stop-color="#22D3EE" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#0B1424" stop-opacity="0"/>
     </radialGradient>
-    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="1" fill="#243650" opacity="0.42"/>
-    </pattern>
     <clipPath id="frameClip">
-      <rect x="1" y="1" width="1438" height="678" rx="28"/>
+      <rect x="1" y="1" width="1198" height="438" rx="24"/>
     </clipPath>
-    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M1 1.5 L8.5 5 L1 8.5" fill="none" stroke="#67E8F9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-    </marker>
-    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M1 1.5 L8.5 5 L1 8.5" fill="none" stroke="#A5B4FC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-    </marker>
-    <marker id="arrowMint" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M1 1.5 L8.5 5 L1 8.5" fill="none" stroke="#6EE7B7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-    </marker>
-    <marker id="arrowRose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-      <path d="M1 1.5 L8.5 5 L1 8.5" fill="none" stroke="#FDA4AF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-    </marker>
     <style>
       .sans { font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "DejaVu Sans", sans-serif; }
       .mono { font-family: "SFMono-Regular", Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace; }
@@ -40,153 +22,58 @@
     </style>
   </defs>
 
-  <rect x="1" y="1" width="1438" height="678" rx="28" fill="url(#bg)" stroke="#293A54" stroke-width="1.5"/>
+  <rect x="1" y="1" width="1198" height="438" rx="24" fill="url(#bg)" stroke="#24364D" stroke-width="1.5"/>
   <g clip-path="url(#frameClip)">
-    <rect x="0" y="0" width="1440" height="680" fill="url(#dots)"/>
-    <rect x="0" y="0" width="1440" height="680" fill="url(#glowCyan)"/>
-    <rect x="0" y="0" width="1440" height="680" fill="url(#glowIndigo)"/>
+    <rect x="0" y="0" width="1200" height="440" fill="url(#glowCenter)"/>
   </g>
 
   <!-- Header -->
-  <text x="60" y="48" class="sans bold" font-size="13" letter-spacing="2" fill="#67E8F9">EVALGATE · VERIFICATION FLOW</text>
-  <text x="60" y="94" class="sans bold" font-size="38" letter-spacing="-0.7" fill="#F8FAFC">Execution cannot approve itself.</text>
-  <text x="60" y="124" class="sans" font-size="16" fill="#9FB0C6">A single evidence path from Kubernetes execution to release promotion.</text>
-  <rect x="1146" y="35" width="234" height="34" rx="17" fill="#0D2230" stroke="#23536A"/>
-  <circle cx="1168" cy="52" r="4" fill="#67E8F9"/>
-  <text x="1181" y="56" class="sans bold" font-size="11.5" letter-spacing="0.7" fill="#A5F3FC">DETERMINISTIC · FAIL-CLOSED</text>
+  <text x="56" y="46" class="sans bold" font-size="11.5" letter-spacing="2" fill="#67E8F9">EVALGATE · VERIFICATION FLOW</text>
+  <text x="56" y="90" class="sans bold" font-size="33" letter-spacing="-0.5" fill="#F8FAFC">Execution cannot approve itself.</text>
 
   <!-- Stage labels -->
-  <text x="60" y="158" class="mono bold" font-size="13" letter-spacing="1.4" fill="#67E8F9">01</text>
-  <text x="92" y="158" class="sans bold" font-size="13" letter-spacing="1.4" fill="#9DEAF7">EXECUTE</text>
-  <text x="455" y="158" class="mono bold" font-size="13" letter-spacing="1.4" fill="#A5B4FC">02</text>
-  <text x="487" y="158" class="sans bold" font-size="13" letter-spacing="1.4" fill="#CBD5FD">VERIFY</text>
-  <text x="1020" y="158" class="mono bold" font-size="13" letter-spacing="1.4" fill="#6EE7B7">03</text>
-  <text x="1052" y="158" class="sans bold" font-size="13" letter-spacing="1.4" fill="#A7F3D0">RELEASE GATE</text>
+  <text x="56" y="126" class="sans bold" font-size="12.5" letter-spacing="1.4" fill="#67E8F9">01  EXECUTE</text>
+  <text x="446" y="126" class="sans bold" font-size="12.5" letter-spacing="1.4" fill="#A5B4FC">02  VERIFY</text>
+  <text x="862" y="126" class="sans bold" font-size="12.5" letter-spacing="1.4" fill="#6EE7B7">03  RELEASE GATE</text>
 
-  <!-- Gate boundary -->
-  <line x1="992" y1="142" x2="992" y2="566" stroke="#425A78" stroke-width="1.2" stroke-dasharray="5 8" opacity="0.9"/>
+  <!-- Flow connectors -->
+  <path d="M364 262 H438" fill="none" stroke="#67C8DC" stroke-width="2"/>
+  <path d="M435 255 L444 262 L435 269" fill="none" stroke="#67C8DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M780 262 H854" fill="none" stroke="#9AA9E8" stroke-width="2"/>
+  <path d="M851 255 L860 262 L851 269" fill="none" stroke="#9AA9E8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 
   <!-- 01 EXECUTE -->
-  <rect x="60" y="176" width="350" height="378" rx="20" fill="#0F1B2D" stroke="#273A56" stroke-width="1.3"/>
-
-  <!-- AgentEvaluation request card -->
-  <rect x="84" y="202" width="302" height="76" rx="12" fill="#15243A" stroke="#2B4262"/>
-  <rect x="100" y="219" width="28" height="38" rx="5" fill="#1E3350" stroke="#3B5B85"/>
-  <path d="M106 230 H122 M106 237 H122 M106 244 H118 M106 251 H120" fill="none" stroke="#7DD3FC" stroke-width="1.8" stroke-linecap="round"/>
-  <text x="140" y="231" class="mono semibold" font-size="17.5" fill="#F1F5F9">AgentEvaluation</text>
-  <text x="140" y="253" class="sans" font-size="13.5" fill="#A6B8CE">candidate · suite · policy</text>
-
-  <!-- Request to worker -->
-  <line x1="235" y1="278" x2="235" y2="301" stroke="#67E8F9" stroke-width="2.2" marker-end="url(#arrowCyan)"/>
-  <text x="247" y="295" class="sans" font-size="11.5" fill="#83A8BC">controller creates Job</text>
-
-  <!-- Restricted worker card -->
-  <rect x="84" y="304" width="302" height="182" rx="12" fill="#13243A" stroke="#2A5872"/>
-  <rect x="84" y="328" width="4" height="132" rx="2" fill="#22D3EE" opacity="0.82"/>
-  <text x="108" y="337" class="sans bold" font-size="19" fill="#F1F5F9">Python worker</text>
-  <text x="108" y="358" class="sans" font-size="13.5" fill="#93B4C9">restricted Kubernetes Job</text>
-  <circle cx="112" cy="384" r="3" fill="#67E8F9"/>
-  <text x="124" y="389" class="sans" font-size="13.5" fill="#C5D4E3">runs deterministic synthetic scenarios</text>
-  <circle cx="112" cy="406" r="3" fill="#67E8F9"/>
-  <text x="124" y="411" class="sans" font-size="13.5" fill="#C5D4E3">writes raw tool observations</text>
-  <rect x="108" y="428" width="132" height="28" rx="14" fill="#0E2A2B" stroke="#2B6961"/>
-  <text x="174" y="446" text-anchor="middle" class="sans bold" font-size="12.5" letter-spacing="0.5" fill="#99F6E4">NO VERDICT</text>
-  <line x1="108" y1="469" x2="362" y2="469" stroke="#294058"/>
-  <text x="108" y="489" class="sans" font-size="12.5" fill="#84A0B8">observations are untrusted input</text>
-  <text x="235" y="516" text-anchor="middle" class="sans" font-size="12" fill="#7890A8">non-root · read-only rootfs · no API token</text>
+  <rect x="56" y="142" width="306" height="240" rx="22" fill="#101C2F" stroke="#263A56" stroke-width="1.3"/>
+  <rect x="84" y="170" width="48" height="48" rx="14" fill="#102D3D" stroke="#2B6881"/>
+  <path d="M102 187 L116 194.5 L102 202 Z" fill="#67E8F9" stroke="#67E8F9" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="84" y="252" class="sans bold" font-size="24" fill="#F1F5F9">Restricted worker</text>
+  <text x="84" y="279" class="sans" font-size="14" fill="#98AEC4">runs synthetic scenarios in a Job</text>
+  <rect x="84" y="308" width="250" height="40" rx="12" fill="#0E2934" stroke="#295B70"/>
+  <text x="209" y="333" text-anchor="middle" class="sans semibold" font-size="13" fill="#B9EAF3">raw observations <tspan fill="#476E80">·</tspan> <tspan fill="#99F6E4" font-weight="700">NO VERDICT</tspan></text>
 
   <!-- 02 VERIFY -->
-  <rect x="455" y="176" width="500" height="378" rx="20" fill="#0F1B2D" stroke="#334B70" stroke-width="1.3"/>
-
-  <!-- Raw observations enter verification -->
-  <line x1="387" y1="354" x2="476" y2="354" stroke="#67E8F9" stroke-width="2.4" marker-end="url(#arrowCyan)"/>
-
-  <!-- Controller summary -->
-  <rect x="479" y="200" width="452" height="78" rx="12" fill="#141F35" stroke="#3B507C"/>
-  <circle cx="512" cy="235" r="18" fill="#1F345B" stroke="#667FD5"/>
-  <path d="M503.5 235 L509.5 241 L520 228" fill="none" stroke="#C7D2FE" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="544" y="234" class="sans bold" font-size="20.5" fill="#F1F5F9">Go controller</text>
-  <text x="544" y="258" class="sans" font-size="13.5" fill="#B3C1DB">independent verifier · policy engine</text>
-
-  <!-- Raw observation mini card -->
-  <rect x="479" y="296" width="174" height="116" rx="10" fill="#0C1828" stroke="#263D59"/>
-  <text x="493" y="318" class="sans bold" font-size="10.5" letter-spacing="1" fill="#67E8F9">RAW OBSERVATIONS</text>
-  <text x="493" y="343" class="mono" font-size="11" fill="#AFC4D7">call  list_deployments</text>
-  <text x="493" y="363" class="mono" font-size="11" fill="#AFC4D7">outcome  ok</text>
-  <text x="493" y="383" class="mono" font-size="11" fill="#AFC4D7">state  stable</text>
-  <text x="493" y="401" class="mono" font-size="11" fill="#768DA3">no verdict field</text>
-
-  <!-- Transform arrow -->
-  <line x1="655" y1="354" x2="678" y2="354" stroke="#A5B4FC" stroke-width="2.2" marker-end="url(#arrowIndigo)"/>
-
-  <!-- Evidence envelope card -->
-  <rect x="681" y="296" width="250" height="116" rx="10" fill="#111D33" stroke="#42588A"/>
-  <text x="695" y="318" class="sans bold" font-size="10.5" letter-spacing="1" fill="#C7D2FE">EVIDENCE ENVELOPE</text>
-  <text x="695" y="341" class="mono" font-size="10.8" fill="#C3D0EA">schema  evalgate.evidence/v1</text>
-  <text x="695" y="359" class="mono" font-size="10.8" fill="#C3D0EA">candidate + config digest</text>
-  <text x="695" y="377" class="mono" font-size="10.8" fill="#C3D0EA">suite + policy digest</text>
-  <text x="695" y="395" class="mono" font-size="10.8" fill="#C3D0EA">image + Job UID bound</text>
-
-  <!-- Evidence to status -->
-  <line x1="806" y1="412" x2="806" y2="429" stroke="#A5B4FC" stroke-width="2.2" marker-end="url(#arrowIndigo)"/>
-
-  <!-- Status and evidence card -->
-  <rect x="479" y="432" width="452" height="100" rx="10" fill="#111C30" stroke="#334B70"/>
-  <text x="495" y="455" class="sans bold" font-size="15.5" fill="#F1F5F9">Status + evidence</text>
-  <text x="915" y="455" text-anchor="end" class="sans" font-size="12" fill="#93A9BF">valid evidence only when complete</text>
-
-  <rect x="495" y="475" width="92" height="34" rx="8" fill="#0F2D28" stroke="#2A7B66"/>
-  <text x="541" y="497" text-anchor="middle" class="sans semibold" font-size="12.5" fill="#A7F3D0">✓ Accepted</text>
-  <rect x="593" y="475" width="92" height="34" rx="8" fill="#311A26" stroke="#7A3B53"/>
-  <text x="639" y="497" text-anchor="middle" class="sans semibold" font-size="12.5" fill="#FECDD3">× Rejected</text>
-  <rect x="691" y="475" width="108" height="34" rx="8" fill="#2D2718" stroke="#78622B"/>
-  <text x="745" y="497" text-anchor="middle" class="sans semibold" font-size="12.5" fill="#FDE68A">! Inconclusive</text>
-  <rect x="805" y="475" width="110" height="34" rx="8" fill="#202B3B" stroke="#45566F"/>
-  <text x="860" y="497" text-anchor="middle" class="sans semibold" font-size="12.5" fill="#CBD5E1">⊘ Cancelled</text>
+  <rect x="446" y="142" width="332" height="240" rx="22" fill="#121F36" stroke="#435B8A" stroke-width="1.5"/>
+  <rect x="474" y="170" width="48" height="48" rx="14" fill="#1A2C52" stroke="#5975C8"/>
+  <path d="M488 194 L496 202 L510 185" fill="none" stroke="#C7D2FE" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="474" y="252" class="sans bold" font-size="24" fill="#F1F5F9">Independent verifier</text>
+  <text x="474" y="279" class="sans" font-size="14" fill="#A8B8D4">replays behavior · applies policy</text>
+  <text x="474" y="308" class="sans bold" font-size="11" letter-spacing="1.1" fill="#879AC0">STATUS + VALID EVIDENCE</text>
+  <text x="474" y="333" class="sans semibold" font-size="13.5" fill="#A7F3D0">✓ Accepted</text>
+  <text x="610" y="333" class="sans semibold" font-size="13.5" fill="#FECDD3">× Rejected</text>
+  <text x="474" y="360" class="sans semibold" font-size="13.5" fill="#FDE68A">! Inconclusive</text>
+  <text x="610" y="360" class="sans semibold" font-size="13.5" fill="#CBD5E1">⊘ Cancelled</text>
 
   <!-- 03 RELEASE GATE -->
-  <rect x="1020" y="176" width="360" height="378" rx="20" fill="#0E1C2B" stroke="#29494F" stroke-width="1.3"/>
+  <rect x="862" y="142" width="282" height="240" rx="22" fill="#0E1B2A" stroke="#2D5458" stroke-width="1.3"/>
+  <rect x="890" y="170" width="48" height="48" rx="14" fill="#103433" stroke="#2F7C70"/>
+  <path d="M905 186 L913 194 L905 202 M917 202 H927" fill="none" stroke="#6EE7B7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="890" y="252" class="sans bold" font-size="24" fill="#F1F5F9">Release gate</text>
+  <text x="890" y="279" class="sans" font-size="14" fill="#9AB9BC">rechecks evidence + manifest</text>
+  <rect x="890" y="312" width="108" height="42" rx="11" fill="#0E332C" stroke="#2D8B73"/>
+  <text x="944" y="339" text-anchor="middle" class="sans bold" font-size="13.5" letter-spacing="0.2" fill="#A7F3D0">✓ PROMOTE</text>
+  <rect x="1008" y="312" width="108" height="42" rx="11" fill="#351923" stroke="#8C4058"/>
+  <text x="1062" y="339" text-anchor="middle" class="sans bold" font-size="13.5" letter-spacing="0.2" fill="#FECDD3">× DENY</text>
 
-  <!-- Exported evaluation crosses boundary to gate -->
-  <rect x="958" y="427" width="60" height="18" rx="6" fill="#0C1627"/>
-  <text x="988" y="441" text-anchor="middle" class="sans" font-size="11" fill="#A9B9D0">export</text>
-  <line x1="933" y1="450" x2="1041" y2="450" stroke="#A5B4FC" stroke-width="2.4" marker-end="url(#arrowIndigo)"/>
-
-  <!-- CLI terminal -->
-  <rect x="1044" y="200" width="312" height="148" rx="12" fill="#08131E" stroke="#284A55"/>
-  <line x1="1045" y1="233" x2="1355" y2="233" stroke="#1F3542"/>
-  <circle cx="1063" cy="216" r="4" fill="#FDA4AF" opacity="0.9"/>
-  <circle cx="1079" cy="216" r="4" fill="#FDE68A" opacity="0.9"/>
-  <circle cx="1095" cy="216" r="4" fill="#6EE7B7" opacity="0.9"/>
-  <text x="1120" y="221" class="mono" font-size="12.5" fill="#8CA3B5">evalgate-gate verify</text>
-  <text x="1058" y="256" class="mono" font-size="11.4" fill="#D7E3EE"><tspan fill="#6EE7B7">$</tspan> evalgate-gate verify \</text>
-  <text x="1058" y="276" class="mono" font-size="11.4" fill="#9FB3C7">  --evaluation demo.json \</text>
-  <text x="1058" y="296" class="mono" font-size="11.4" fill="#9FB3C7">  --policy-file default.json \</text>
-  <text x="1058" y="316" class="mono" font-size="11.4" fill="#9FB3C7">  --release-manifest manifest.json</text>
-
-  <line x1="1200" y1="348" x2="1200" y2="371" stroke="#6EE7B7" stroke-width="2.2" marker-end="url(#arrowMint)"/>
-
-  <!-- Independent recheck card -->
-  <rect x="1044" y="374" width="312" height="92" rx="12" fill="#112635" stroke="#2A5C5A"/>
-  <circle cx="1068" cy="398" r="11" fill="#123B35" stroke="#38B89A"/>
-  <path d="M1062.5 398 L1066.5 402 L1074 393.5" fill="none" stroke="#A7F3D0" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="1088" y="403" class="sans bold" font-size="16.5" fill="#F1F5F9">Independent recheck</text>
-  <text x="1064" y="428" class="sans" font-size="13" fill="#B8CDD8">Evidence + digests recomputed</text>
-  <text x="1064" y="448" class="sans" font-size="13" fill="#B8CDD8">Policy + immutable release manifest</text>
-
-  <!-- Decision arrows -->
-  <line x1="1118" y1="467" x2="1118" y2="483" stroke="#6EE7B7" stroke-width="2.2" marker-end="url(#arrowMint)"/>
-  <line x1="1280" y1="467" x2="1280" y2="483" stroke="#FDA4AF" stroke-width="2.2" marker-end="url(#arrowRose)"/>
-
-  <!-- Decisions -->
-  <rect x="1044" y="486" width="148" height="46" rx="10" fill="#0E332C" stroke="#2D8B73"/>
-  <text x="1118" y="516" text-anchor="middle" class="sans bold" font-size="17" letter-spacing="0.4" fill="#A7F3D0">✓ PROMOTE</text>
-  <rect x="1204" y="486" width="152" height="46" rx="10" fill="#351923" stroke="#8C4058"/>
-  <text x="1280" y="516" text-anchor="middle" class="sans bold" font-size="17" letter-spacing="0.4" fill="#FECDD3">× DENY</text>
-
-  <!-- Trust strip -->
-  <line x1="60" y1="578" x2="1380" y2="578" stroke="#223249"/>
-  <text x="60" y="604" class="sans bold" font-size="12" letter-spacing="1.6" fill="#A5B4FC">TRUST BOUNDARY</text>
-  <text x="1380" y="604" text-anchor="end" class="sans bold" font-size="11.5" letter-spacing="0.8" fill="#67E8F9">DEFAULT DEMO · NO GPU OR CREDENTIALS</text>
-  <text x="60" y="630" class="sans" font-size="14.5" fill="#A9BCCE">Trusted synthetic fixtures, not a hostile-code sandbox · fresh exports from an authenticated API/CI channel · SHA-256 integrity, not a signature</text>
+  <!-- Minimal trust note -->
+  <text x="600" y="416" text-anchor="middle" class="sans" font-size="12" fill="#7F94AA">Trusted synthetic fixtures  ·  SHA-256 integrity, not a signature  ·  no GPU, paid endpoint or credentials</text>
 </svg>
